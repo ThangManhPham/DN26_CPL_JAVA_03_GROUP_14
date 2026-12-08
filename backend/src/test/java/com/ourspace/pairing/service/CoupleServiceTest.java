@@ -6,7 +6,6 @@ import com.ourspace.pairing.entity.CoupleEntity;
 import com.ourspace.pairing.entity.CoupleMemberEntity;
 import com.ourspace.pairing.entity.CoupleStatus;
 import com.ourspace.pairing.exception.CoupleNotFoundException;
-import com.ourspace.pairing.exception.UnpairingPolicyPendingException;
 import com.ourspace.pairing.repository.CoupleMemberRepository;
 import com.ourspace.pairing.repository.CoupleRepository;
 import java.util.List;
@@ -71,13 +70,18 @@ class CoupleServiceTest {
     }
 
     @Test
-    @DisplayName("Unpair throws UnpairingPolicyPendingException under OD-03 governance")
-    void shouldThrowUnpairingPolicyPending() {
+    @DisplayName("Unpair ends the couple and keeps both memberships closed")
+    void shouldEndCoupleWithoutDeletingMembershipRows() {
         CoupleEntity couple = new CoupleEntity(coupleId, CoupleStatus.ACTIVE);
+        CoupleMemberEntity m1 = new CoupleMemberEntity(couple, u1, "MEMBER");
+        CoupleMemberEntity m2 = new CoupleMemberEntity(couple, u2, "MEMBER");
         when(coupleRepository.findActiveCoupleByUserId(u1.getId())).thenReturn(Optional.of(couple));
+        when(coupleMemberRepository.findByIdCoupleIdAndLeftAtIsNull(coupleId)).thenReturn(List.of(m1, m2));
 
-        UnpairingPolicyPendingException ex = assertThrows(UnpairingPolicyPendingException.class,
-                () -> coupleService.unpair(u1.getId()));
-        assertEquals("UNPAIRING_POLICY_PENDING", ex.code());
+        coupleService.unpair(u1.getId());
+
+        assertEquals(CoupleStatus.ENDED, couple.getStatus());
+        assertNotNull(m1.getLeftAt());
+        assertNotNull(m2.getLeftAt());
     }
 }

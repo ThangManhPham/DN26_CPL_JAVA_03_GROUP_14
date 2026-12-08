@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/widgets/async_states.dart';
 import '../../../data/photo_repository.dart';
+import '../../albums/data/album_repository.dart';
 import '../../calendar/data/calendar_repository.dart';
+import '../../moments/data/moments_repository.dart';
+import '../../planner/data/date_plan_repository.dart';
 import '../../timeline/data/timeline_repository.dart';
 import '../data/pairing_repository.dart';
 import 'couple_home_screen.dart';
@@ -21,6 +24,9 @@ class PairingGate extends StatefulWidget {
     required this.photos,
     required this.timeline,
     this.calendar,
+    this.albums,
+    this.plans,
+    this.moments,
   });
 
   final String userId;
@@ -29,6 +35,9 @@ class PairingGate extends StatefulWidget {
   final PhotoRepository photos;
   final TimelineRepository timeline;
   final CalendarRepository? calendar;
+  final ApiAlbumRepository? albums;
+  final ApiDatePlanRepository? plans;
+  final ApiMomentsRepository? moments;
 
   @override
   State<PairingGate> createState() => _PairingGateState();
@@ -77,6 +86,9 @@ class _PairingGateState extends State<PairingGate> {
         photos: widget.photos,
         timeline: widget.timeline,
         calendar: widget.calendar,
+        albums: widget.albums,
+        plans: widget.plans,
+        moments: widget.moments,
       );
     },
   );

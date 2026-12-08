@@ -39,12 +39,12 @@ fix/S1-20-invite-race
 
 ## 8.3 CI pipeline tối thiểu
 
-1. **Backend:** JDK + dependency cache → compile → unit/integration tests → package.
-2. **Flutter:** setup SDK → `flutter pub get` → `flutter analyze` → `flutter test`.
-3. **Migration smoke:** chạy PostgreSQL test và Flyway migration ít nhất ở CI tích hợp backend.
-4. Optional: static analysis, secret detection, dependency vulnerability scan.
+Workflow `.github/workflows/ci.yml` chạy trên mọi pull request:
 
-M5 build workflow CI; feature owner sửa lỗi tests của PR mình, không đẩy hết về M5.
+1. **Backend:** JDK 21 → `mvn verify` trên H2 và trên PostgreSQL với migration `db/migration`.
+2. **Flutter:** `flutter pub get` → `flutter analyze` → `flutter test`.
+
+Workflow `m3-calendar.yml` vẫn chạy thêm acceptance lịch, gồm bản build iOS không ký.
 
 ## 8.4 Git collaboration rules
 

@@ -49,10 +49,9 @@ public class CoupleController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Unpair from current couple (Pending policy OD-03)")
+    @Operation(summary = "Unpair from the current couple and keep shared content")
     @ApiResponses({
-            @ApiResponse(responseCode = "501", description = "Operation blocked pending OD-03 policy decision",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "204", description = "Memberships ended. Photos, albums, events and plans are retained"),
             @ApiResponse(responseCode = "404", description = "User is not currently in an active couple",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })

@@ -92,7 +92,7 @@ erDiagram
 | couples | id, anniversary_date, status, created_at | status active/ended |
 | couple_members | couple_id, user_id, joined_at, left_at | một user chỉ 1 membership active |
 | couple_invites | id, inviter_id, code_hash, expires_at, status, accepted_by | expire/single use/attempt limit |
-| photos | id, couple_id, sender_id, storage_key, mime_type, size_bytes, created_at | storage private, index couple_id + created_at |
+| photos | id, couple_id, sender_id, storage_key, mime_type, size_bytes, created_at, note | storage private; `note` tối đa 80 ký tự, có thể null |
 | photo_reactions | photo_id, user_id, reaction_type, created_at | unique(photo_id,user_id) nếu một reaction hiện hành |
 | albums | id, couple_id, title, created_by, created_at | thuộc đúng couple |
 | album_photos | album_id, photo_id, added_at | ảnh và album bắt buộc cùng couple |
@@ -125,9 +125,14 @@ CREATE UNIQUE INDEX uq_one_active_couple_per_user
 | V2__create_couples_and_members.sql | couples, couple_members, active-membership index |
 | V3__create_couple_invites.sql | invitations + indexes |
 | V4__create_photos.sql | photos + couple/created_at index + unique(sender_id, client_request_id) for retry dedup |
-| V5__create_reactions_and_albums.sql | reactions, albums, album_photos |
-| V6__create_events_and_plans.sql | events, date_plans |
-| V7__create_ai_memory_stories.sql | AI story metadata |
+| V5 | Giữ trống. Album chưa merge; không tạo `V5__...` sau khi DB đã chạy V6 |
+| V6__create_couple_events.sql | couple events (đã merge, khác tên minh họa cũ) |
+| V7__create_photo_reactions.sql | photo_reactions, unique (photo_id, user_id), loại LOVE/LIKE/LAUGH/SAD |
+| V8__create_albums.sql | albums, album_photos |
+| V9__create_date_plans.sql | date_plans thủ công và bản nháp |
+| V10__create_memory_stories.sql | ai_memory_stories, status DRAFT |
+| V11__add_photo_note.sql | photos.note varchar(80) |
+| V12__create_sealed_messages.sql | sealed_messages |
 
 Các tên Vn là minh họa, migrations sau khi merge **không sửa nội dung cũ**; tạo file migration mới nếu cần thay đổi. Với nhiều PR, tránh hai người dùng chung version.
 

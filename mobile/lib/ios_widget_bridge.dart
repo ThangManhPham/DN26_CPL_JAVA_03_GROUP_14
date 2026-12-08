@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 class IosWidgetBridge {
   static const _channel = MethodChannel('com.ourspace.mobile/widget');
 
-  static Future<void> showPhoto(Uint8List bytes) async {
+  static Future<void> showPhoto(Uint8List bytes, {String? note}) async {
     try {
-      await _channel.invokeMethod<void>('showPhoto', bytes);
+      await _channel.invokeMethod<void>('showPhoto', {
+        'bytes': bytes,
+        'note': note ?? '',
+      });
     } on MissingPluginException {
       // WidgetKit is unavailable in tests.
     } on PlatformException {

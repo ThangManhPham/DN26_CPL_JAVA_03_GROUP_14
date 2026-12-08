@@ -4,16 +4,21 @@ import '../../../core/state/auth_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/photo_repository.dart';
 import '../../../photo_screen.dart';
+import '../../albums/data/album_repository.dart';
+import '../../albums/presentation/albums_screen.dart';
 import '../../auth/presentation/profile_screen.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../calendar/presentation/couple_calendar_screen.dart';
+import '../../moments/data/moments_repository.dart';
+import '../../moments/presentation/moments_screen.dart';
+import '../../planner/data/date_plan_repository.dart';
+import '../../planner/presentation/date_plans_screen.dart';
 import '../../timeline/data/timeline_repository.dart';
 import '../../timeline/presentation/timeline_screen.dart';
-import '../data/pairing_models.dart';
 import 'pairing_controller.dart';
 
-/// Couple Home: thông tin cặp đôi, lối vào gửi ảnh và luồng Unpair có hộp
-/// thoại xác nhận (S1-09).
+/// Couple Home: thông tin cặp đôi và lối vào ảnh, timeline, lịch, album, kế hoạch.
+/// Hủy ghép đôi chỉ tách tài khoản. Ảnh, album, lịch và kế hoạch được giữ.
 class CoupleHomeScreen extends StatefulWidget {
   const CoupleHomeScreen({
     super.key,
@@ -23,6 +28,9 @@ class CoupleHomeScreen extends StatefulWidget {
     required this.photos,
     required this.timeline,
     this.calendar,
+    this.albums,
+    this.plans,
+    this.moments,
   });
 
   final AuthController auth;
@@ -31,6 +39,9 @@ class CoupleHomeScreen extends StatefulWidget {
   final PhotoRepository photos;
   final TimelineRepository timeline;
   final CalendarRepository? calendar;
+  final ApiAlbumRepository? albums;
+  final ApiDatePlanRepository? plans;
+  final ApiMomentsRepository? moments;
 
   @override
   State<CoupleHomeScreen> createState() => _CoupleHomeScreenState();
@@ -40,15 +51,15 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
   bool _busy = false;
   String? _actionError;
 
-  Future<void> _confirmUnpair(Couple couple) async {
+  Future<void> _confirmUnpair() async {
     final confirmed =
         await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Hủy ghép đôi?'),
             content: const Text(
-              'Hai bạn sẽ không còn thấy ảnh và kỷ niệm chung nữa. '
-              'Hành động này không thể hoàn tác.',
+              'Hai tài khoản sẽ tách ra. Ảnh, album, lịch và kế hoạch không bị xóa. '
+              'Sau khi tách, hai bạn không còn xem được nội dung chung trong app.',
             ),
             actions: [
               TextButton(
@@ -59,7 +70,7 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
               FilledButton(
                 key: const Key('unpairConfirm'),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Hủy ghép đôi'),
+                child: const Text('Tách tài khoản'),
               ),
             ],
           ),
@@ -76,9 +87,7 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
       if (mounted) setState(() => _actionError = error.userMessage);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _actionError = 'Không thể hủy ghép đôi. Vui lòng thử lại.',
-        );
+        setState(() => _actionError = 'Không thể hủy ghép đôi. Vui lòng thử lại.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -213,6 +222,71 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                   ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  key: const Key('openAlbums'),
+                  onPressed: widget.albums == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => AlbumsScreen(
+                              albums: widget.albums!,
+                              timeline: widget.timeline,
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.photo_album_outlined),
+                  label: const Text('Album chung'),
+                ),
+                if (widget.albums == null)
+                  const Text('Album chưa khả dụng trong chế độ dữ liệu mẫu.'),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('openPlans'),
+                  onPressed: widget.plans == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DatePlansScreen(plans: widget.plans!),
+                          ),
+                        ),
+                  icon: const Icon(Icons.event_note_outlined),
+                  label: const Text('Kế hoạch hẹn'),
+                ),
+                if (widget.plans == null)
+                  const Text('Kế hoạch hẹn chưa khả dụng trong chế độ dữ liệu mẫu.'),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('openOnThisDay'),
+                  onPressed: widget.moments == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => OnThisDayScreen(
+                              moments: widget.moments!,
+                              timeline: widget.timeline,
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.history),
+                  label: const Text('Hôm nay năm xưa'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('openCapsules'),
+                  onPressed: widget.moments == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SealedMessagesScreen(
+                              moments: widget.moments!,
+                              timeline: widget.timeline,
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Lời nhắn khóa ngày'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
                   key: const Key('openPhotos'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(54),
@@ -234,21 +308,16 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                 ),
                 if (_actionError != null) ...[
                   const SizedBox(height: 18),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _actionError!,
-                      key: const Key('coupleHomeError'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                  Text(
+                    _actionError!,
+                    key: const Key('coupleHomeError'),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
                 const SizedBox(height: 32),
                 TextButton(
                   key: const Key('unpairButton'),
-                  onPressed: _busy ? null : () => _confirmUnpair(couple),
+                  onPressed: _busy ? null : _confirmUnpair,
                   child: _busy
                       ? const SizedBox(
                           height: 18,

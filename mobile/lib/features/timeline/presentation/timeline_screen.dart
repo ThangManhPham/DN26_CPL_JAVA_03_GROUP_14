@@ -236,7 +236,28 @@ class _PhotoCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             child: AspectRatio(
               aspectRatio: 4 / 3,
-              child: PhotoImageView(imageFuture: imageFuture),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PhotoImageView(imageFuture: imageFuture),
+                  if (photo.note != null && photo.note!.isNotEmpty)
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                        width: double.infinity,
+                        color: const Color(0x99000000),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        child: Text(
+                          photo.note!,
+                          key: Key('photoNote_${photo.id}'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

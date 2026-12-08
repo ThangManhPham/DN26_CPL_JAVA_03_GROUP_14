@@ -30,11 +30,12 @@ public class PhotoService {
         this.push = push;
     }
 
-    public PhotoResponse upload(UUID userId, UUID requestId, MultipartFile file) {
+    public PhotoResponse upload(UUID userId, UUID requestId, MultipartFile file, String note) {
         var couple = couples.findActiveCoupleByUserId(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "COUPLE_REQUIRED", "Pair with your partner before sharing photos."));
         var previous = photos.findBySenderIdAndClientRequestId(userId, requestId);
         if (previous.isPresent()) return replayForCurrentCouple(previous.get(), couple.getId());
+        String caption = cleanNote(note);
         if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHOTO_SIZE", "Photo must be between 1 byte and 10 MB.");
         }
@@ -56,7 +57,9 @@ public class PhotoService {
             validateDecodedImage(bytes, mime);
             storage.put(key, bytes, mime);
             uploaded = true;
-            var photo = photos.saveAndFlush(new Photo(id, couple.getId(), userId, requestId, key, mime, file.getSize()));
+            var photo = new Photo(id, couple.getId(), userId, requestId, key, mime, file.getSize());
+            photo.setNote(caption);
+            photos.saveAndFlush(photo);
             try {
                 push.photoShared(couple.getId(), userId, id);
             } catch (RuntimeException ex) {
@@ -142,6 +145,16 @@ public class PhotoService {
             throw new ApiException(HttpStatus.CONFLICT, "PHOTO_REQUEST_REUSED", "This upload request was used in another couple.");
         }
         return PhotoResponse.from(photo);
+    }
+
+    static String cleanNote(String note) {
+        if (note == null) return null;
+        String clean = note.replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) return null;
+        if (clean.length() > 80) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHOTO_NOTE", "Note must be 80 characters or fewer.");
+        }
+        return clean;
     }
 
 }

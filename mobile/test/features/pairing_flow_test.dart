@@ -18,7 +18,7 @@ Future<void> login(
 
 void main() {
   testWidgets(
-    'A tạo mã mời, B nhập mã để ghép đôi, rồi hủy ghép đôi có xác nhận',
+    'A tạo mã mời, B nhập mã để ghép đôi, rồi tách tài khoản',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -68,16 +68,15 @@ void main() {
       expect(find.byKey(const Key('member_mock-1')), findsOneWidget);
       expect(find.byKey(const Key('member_mock-2')), findsOneWidget);
 
-      // Hủy ghép đôi: bỏ qua ở hộp thoại thì giữ nguyên.
-      await tester.ensureVisible(find.byKey(const Key('unpairButton')));
+      await tester.scrollUntilVisible(find.byKey(const Key('unpairButton')), 200);
       await tester.tap(find.byKey(const Key('unpairButton')));
       await tester.pumpAndSettle();
       expect(find.text('Hủy ghép đôi?'), findsOneWidget);
       await tester.tap(find.byKey(const Key('unpairCancel')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('coupleTitle')), findsOneWidget);
+      expect(find.text('Hủy ghép đôi?'), findsNothing);
+      expect(find.byKey(const Key('unpairButton')), findsOneWidget);
 
-      // Xác nhận hủy -> quay về màn Pairing.
       await tester.tap(find.byKey(const Key('unpairButton')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('unpairConfirm')));

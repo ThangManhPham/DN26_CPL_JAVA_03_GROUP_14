@@ -43,6 +43,7 @@ import UserNotifications
     channel.setMethodCallHandler { call, result in
       let appGroup = "group.com.ourspace.mobile"
       let filename = "latest-photo.jpg"
+      let noteFilename = "latest-note.txt"
       guard let container = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: appGroup
       ) else {
@@ -50,20 +51,37 @@ import UserNotifications
         return
       }
       let fileURL = container.appendingPathComponent(filename)
+      let noteURL = container.appendingPathComponent(noteFilename)
       do {
         switch call.method {
         case "showPhoto":
-          guard let bytes = call.arguments as? FlutterStandardTypedData else {
+          let bytes: FlutterStandardTypedData
+          let note: String
+          if let raw = call.arguments as? FlutterStandardTypedData {
+            bytes = raw
+            note = ""
+          } else if let args = call.arguments as? [String: Any],
+                    let raw = args["bytes"] as? FlutterStandardTypedData {
+            bytes = raw
+            note = (args["note"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+          } else {
             result(FlutterError(code: "INVALID_IMAGE", message: "Expected image bytes.", details: nil))
             return
           }
           try bytes.data.write(to: fileURL, options: .atomic)
+          if note.isEmpty {
+            try? FileManager.default.removeItem(at: noteURL)
+          } else {
+            let clipped = String(note.prefix(80))
+            try clipped.data(using: .utf8)?.write(to: noteURL, options: .atomic)
+          }
           if #available(iOS 14.0, *) {
             WidgetCenter.shared.reloadAllTimelines()
           }
           result(nil)
         case "clear":
           try? FileManager.default.removeItem(at: fileURL)
+          try? FileManager.default.removeItem(at: noteURL)
           if #available(iOS 14.0, *) {
             WidgetCenter.shared.reloadAllTimelines()
           }

@@ -32,6 +32,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
   String? _error;
   bool _busy = false;
   Timer? _refreshTimer;
+  final _note = TextEditingController();
 
   @override
   void initState() {
@@ -46,6 +47,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _note.dispose();
     super.dispose();
   }
 
@@ -64,7 +66,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
       final bytes = photo == null
           ? null
           : await widget.repository.image(widget.token, photo);
-      if (bytes != null) await IosWidgetBridge.showPhoto(bytes);
+      if (bytes != null) await IosWidgetBridge.showPhoto(bytes, note: photo?.note);
       if (mounted) {
         setState(() {
           _latest = photo;
@@ -159,6 +161,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
         _selected!,
         _mime!,
         _requestId!,
+        note: _note.text,
       );
       // The server has accepted the photo. A later image/widget refresh failure
       // must not leave the send button active or report that upload failed.
@@ -169,13 +172,14 @@ class _PhotoScreenState extends State<PhotoScreen> {
           _mime = null;
           _requestId = null;
         });
+        _note.clear();
       }
       // Báo cho timeline đang mở phía dưới làm mới để ảnh vừa gửi hiện ngay
       // ở đầu feed của người gửi.
       PhotoFeedBus.notifyNewPhoto();
       try {
         final bytes = await widget.repository.image(widget.token, photo);
-        await IosWidgetBridge.showPhoto(bytes);
+        await IosWidgetBridge.showPhoto(bytes, note: photo.note);
         if (mounted) setState(() => _latestBytes = bytes);
       } catch (_) {
         if (mounted) {
@@ -221,6 +225,10 @@ class _PhotoScreenState extends State<PhotoScreen> {
                 fit: BoxFit.cover,
               ),
             ),
+          if (_latest?.note != null && _latest!.note!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_latest!.note!, key: const Key('latestPhotoNote')),
+          ],
           if (_latest != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -240,6 +248,15 @@ class _PhotoScreenState extends State<PhotoScreen> {
               child: Image.memory(_selected!, height: 190, fit: BoxFit.cover),
             ),
             const SizedBox(height: 12),
+            TextField(
+              key: const Key('photoNoteField'),
+              controller: _note,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: 'Ghi chú trên ảnh',
+                hintText: 'Một câu ngắn, như Locket',
+              ),
+            ),
           ],
           if (_error != null) ...[
             Text(

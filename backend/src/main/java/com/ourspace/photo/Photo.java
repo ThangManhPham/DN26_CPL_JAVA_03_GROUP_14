@@ -18,6 +18,7 @@ public class Photo {
     @Column(name = "mime_type", nullable = false) private String mimeType;
     @Column(name = "size_bytes", nullable = false) private long sizeBytes;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
+    @Column(length = 80) private String note;
 
     protected Photo() {}
     public Photo(UUID id, UUID coupleId, UUID senderId, UUID clientRequestId,
@@ -39,4 +40,7 @@ public class Photo {
     public String getMimeType() { return mimeType; }
     public long getSizeBytes() { return sizeBytes; }
     public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
 }
