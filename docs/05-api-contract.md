@@ -95,25 +95,34 @@ Response thành công thường trả resource trực tiếp; collections có `i
 | PUT | `/api/v1/devices/push-token` | Bearer token, JSON `{ "token": "<Firebase installation ID>", "platform": "ios" }` | 204; register current device for generic photo alerts |
 | DELETE | `/api/v1/devices/push-token` | Same authenticated JSON body | 204; remove only current user's device |
 
-`PhotoResponse` contains `id`, `coupleId`, `senderId`, `mimeType`, `sizeBytes`, `createdAt`, `imagePath`. `imagePath` is an **authenticated API path**, not a public object URL. Upload without an active couple returns 409 `COUPLE_REQUIRED`; unsupported or forged image format returns 400. Never send `storageKey` to clients. Photo content is stored in a private S3-compatible bucket (SeaweedFS in local Compose).
+`PhotoResponse` contains `id`, `coupleId`, `senderId`, `mimeType`, `sizeBytes`, `createdAt`, `imagePath`, and optional `note` (max 80 characters). `imagePath` is an **authenticated API path**, not a public object URL. Upload without an active couple returns 409 `COUPLE_REQUIRED`; unsupported or forged image format returns 400. A note longer than 80 characters returns 400 `INVALID_PHOTO_NOTE`. Never send `storageKey` to clients. Photo content is stored in a private S3-compatible bucket (SeaweedFS in local Compose). The iOS widget stores the latest image and the same note in the App Group and draws the note over the photo.
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/api/v1/photos/on-this-day` | `offsetMinutes` (default 420, UTC+7). Range −840..840 | `{ "items": [TimelinePhoto] }` for the same month/day in earlier years. Empty list when none. Feb 28 in a non-leap year also includes Feb 29 |
+| POST | `/api/v1/sealed-messages` | `{ "body", "openOn", "photoId"?, "offsetMinutes"? }` | 201. `openOn` must be after today in that offset, body max 500. Photo must belong to the couple |
+| GET | `/api/v1/sealed-messages` | `offsetMinutes` | `{ "items": [...] }`. Before `openOn`, `body`, `photoId`, and `imagePath` are omitted and `sealed` is true |
 
 
 | Method | Path | Mục đích | Owner |
 |---|---|---|---|
 | POST | `/api/v1/photos` | Multipart upload + couple-ownership check (implemented) | M1 |
 | GET | `/api/v1/photos/latest` | Ảnh mới nhất để đồng bộ app/widget (implemented) | M1 |
-| GET | `/api/v1/photos` | Timeline, `cursor`, `limit` | M2 |
-| GET | `/api/v1/photos/{id}` | Chi tiết ảnh | M2 |
-| PUT | `/api/v1/photos/{id}/reaction` | Tạo/thay reaction hiện hành | M2 |
-| DELETE | `/api/v1/photos/{id}/reaction` | Xóa reaction | M2 |
+| GET | `/api/v1/photos` | Timeline, `cursor`, `limit` (1–50, mặc định 20). Đã triển khai. `nextCursor` vắng mặt khi hết trang | M2 |
+| GET | `/api/v1/photos/{id}` | Chi tiết ảnh, kèm `senderDisplayName` và `reactions`. Đã triển khai | M2 |
+| PUT | `/api/v1/photos/{id}/reaction` | Body `{ "type": "LOVE" \| "LIKE" \| "LAUGH" \| "SAD" }`. Một reaction hiện hành mỗi user. Đã triển khai | M2 |
+| DELETE | `/api/v1/photos/{id}/reaction` | Xóa reaction của chính mình. Đã triển khai | M2 |
 | GET | `/api/v1/events` | Sự kiện couple | M3 |
 | POST | `/api/v1/events` | Tạo event | M3 |
 | PATCH | `/api/v1/events/{id}` | Sửa event | M3 |
-| GET | `/api/v1/albums` | Danh sách album | M4 |
-| POST | `/api/v1/albums` | Tạo album | M4 |
-| PUT | `/api/v1/albums/{id}/photos/{photoId}` | Thêm ảnh vào album | M4 |
-| POST | `/api/v1/date-plans` | Tạo kế hoạch thủ công | M5 |
-| GET | `/api/v1/date-plans` | Danh sách kế hoạch | M5 |
+| GET | `/api/v1/albums` | Danh sách album. Đã triển khai | M4 |
+| POST | `/api/v1/albums` | Tạo album `{ "title" }`. Đã triển khai | M4 |
+| GET | `/api/v1/albums/{id}` | Chi tiết album và ảnh. Đã triển khai | M4 |
+| PUT | `/api/v1/albums/{id}/photos/{photoId}` | Thêm ảnh cùng couple. Đã triển khai | M4 |
+| DELETE | `/api/v1/albums/{id}/photos/{photoId}` | Bỏ ảnh khỏi album. Đã triển khai | M4 |
+| POST | `/api/v1/date-plans` | Tạo kế hoạch thủ công. Đã triển khai | M5 |
+| GET | `/api/v1/date-plans` | Danh sách kế hoạch. Đã triển khai | M5 |
+| PATCH | `/api/v1/date-plans/{id}` | Sửa kế hoạch. Đã triển khai | M5 |
 
 Photo URLs nên là **short-lived signed URLs** hoặc endpoint có auth; không trả permanent public link.
 
@@ -130,10 +139,10 @@ push subscription. Details: [M3 integration](18-m3-sprint3-calendar-integration.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/api/v1/ai/memory-stories` | albumId, selectedPhotoIds, notes, consent=true | draft story; M4 |
-| GET | `/api/v1/ai/memory-stories/{id}` | Bearer | auth couple; M4 |
-| POST | `/api/v1/ai/date-plans` | city, budget, durationMinutes, interests, consent=true | draft suggested plan; M5 |
-| PATCH | `/api/v1/date-plans/{id}` | user-edited plan fields | user retains control; M5 |
+| POST | `/api/v1/ai/memory-stories` | albumId, selectedPhotoIds, notes, consent=true | Bản nháp local, không gọi provider. Thiếu consent trả `CONSENT_REQUIRED` |
+| GET | `/api/v1/ai/memory-stories/{id}` | Bearer | Chỉ couple sở hữu |
+| PATCH | `/api/v1/ai/memory-stories/{id}` | storyText | Người dùng sửa bản nháp |
+| POST | `/api/v1/ai/date-plans` | city, budgetAmount, durationMinutes, interests, consent=true | Tạo plan `DRAFT`, `verified=false`, có disclaimer. Không gọi provider |
 
 ## 5.5 Contract governance
 

@@ -144,6 +144,10 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               formatLocalDateTime(_photo.createdAt),
               key: const Key('photoDetailTime'),
             ),
+            if (_photo.note != null && _photo.note!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(_photo.note!, key: const Key('photoDetailNote')),
+            ],
             const SizedBox(height: 20),
             ReactionBar(
               photo: _photo,

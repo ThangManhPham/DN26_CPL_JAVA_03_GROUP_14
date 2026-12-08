@@ -1,0 +1,1 @@
+ALTER TABLE photos ADD COLUMN note VARCHAR(80);

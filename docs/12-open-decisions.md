@@ -6,7 +6,7 @@
 |---|---|---|---|
 | OD-01 | Platform ưu tiên demo | Đã chốt iOS-only; iOS widget cần kiểm chứng trên iPhone thật | Đã chốt |
 | OD-02 | File/image storage | Chọn một private object storage adapter, tránh public URLs | Week 1–2 |
-| OD-03 | Khi unpair giữ/xóa album, ảnh, plans thế nào? | Thiết kế consent, retention và user-facing warning trước implementation | Week 1 |
+| OD-03 | Khi unpair giữ/xóa album, ảnh, plans thế nào? | Đã chốt: tách hai tài khoản, giữ ảnh, album, lịch và kế hoạch. Hai người không còn xem nội dung đó vì không còn couple active | Đã chốt |
 | OD-04 | JWT/session/refresh policy | JWT access token ngắn hạn; refresh/revoke quyết định chính thức | Week 1 |
 | OD-05 | Widget update guarantee | Best-effort + hiển thị thời gian ảnh mới nhất, không hứa realtime tuyệt đối | Week 1 |
 | OD-06 | SDK/library versions | Khóa trong build files + CI | Week 1 |

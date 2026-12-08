@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../data/photo_repository.dart';
+import '../../features/albums/data/album_repository.dart';
 import '../../features/calendar/data/calendar_repository.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/pairing/data/pairing_repository.dart';
 import '../../features/pairing/presentation/pairing_gate.dart';
+import '../../features/moments/data/moments_repository.dart';
+import '../../features/planner/data/date_plan_repository.dart';
 import '../../features/timeline/data/timeline_repository.dart';
 import '../state/auth_controller.dart';
 import '../widgets/async_states.dart';
@@ -28,6 +31,9 @@ class AppRouter extends StatelessWidget {
     required this.photos,
     required this.timeline,
     this.calendar,
+    this.albums,
+    this.plans,
+    this.moments,
   });
 
   final AuthController auth;
@@ -35,6 +41,9 @@ class AppRouter extends StatelessWidget {
   final PhotoRepository photos;
   final TimelineRepository timeline;
   final CalendarRepository? calendar;
+  final ApiAlbumRepository? albums;
+  final ApiDatePlanRepository? plans;
+  final ApiMomentsRepository? moments;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -58,6 +67,9 @@ class AppRouter extends StatelessWidget {
         photos: photos,
         timeline: timeline,
         calendar: calendar,
+        albums: albums,
+        plans: plans,
+        moments: moments,
       );
     },
   );

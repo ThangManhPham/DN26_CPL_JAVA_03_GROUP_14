@@ -4,10 +4,11 @@ import com.ourspace.pairing.dto.CoupleMemberResponse;
 import com.ourspace.pairing.dto.CoupleResponse;
 import com.ourspace.pairing.entity.CoupleEntity;
 import com.ourspace.pairing.entity.CoupleMemberEntity;
+import com.ourspace.pairing.entity.CoupleStatus;
 import com.ourspace.pairing.exception.CoupleNotFoundException;
-import com.ourspace.pairing.exception.UnpairingPolicyPendingException;
 import com.ourspace.pairing.repository.CoupleMemberRepository;
 import com.ourspace.pairing.repository.CoupleRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -55,18 +56,18 @@ public class CoupleService {
     }
 
     /**
-     * Unpair request handler.
-     * Blocked pending approval of Unpairing Policy OD-03 (docs/12-open-decisions.md).
+     * Ends the active couple and both memberships.
+     * Photos, albums, events and date plans stay in the database (OD-03).
+     * They are no longer readable because access requires an active couple.
      */
     @Transactional
     public void unpair(UUID userId) {
-        // Verify current active couple exists for security check
-        coupleRepository.findActiveCoupleByUserId(userId)
+        CoupleEntity couple = coupleRepository.findActiveCoupleByUserId(userId)
                 .orElseThrow(() -> new CoupleNotFoundException("Người dùng hiện không thuộc cặp đôi nào đang hoạt động."));
-
-        log.warn("Unpair endpoint accessed by user {}. Operation blocked pending OD-03 policy.", userId);
-        throw new UnpairingPolicyPendingException(
-                "Chức năng hủy ghép đôi đang tạm dừng chờ phê duyệt chính sách lưu trữ và xử lý dữ liệu (OD-03)."
-        );
+        for (CoupleMemberEntity member : coupleMemberRepository.findByIdCoupleIdAndLeftAtIsNull(couple.getId())) {
+            member.setLeftAt(Instant.now());
+        }
+        couple.setStatus(CoupleStatus.ENDED);
+        log.info("Couple ended; shared photos, albums, events and plans were retained");
     }
 }

@@ -10,9 +10,11 @@ import com.ourspace.pairing.repository.CoupleInviteRepository;
 import com.ourspace.pairing.repository.CoupleMemberRepository;
 import com.ourspace.pairing.repository.CoupleRepository;
 import com.ourspace.pairing.service.InviteCodeService;
+import com.ourspace.photo.PhotoRepository;
 import com.ourspace.security.TokenService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,6 +59,9 @@ class PairingIntegrationTest {
 
     @Autowired
     private CoupleMemberRepository coupleMemberRepository;
+
+    @Autowired
+    private PhotoRepository photoRepository;
 
     @Autowired
     private CoupleInviteRepository inviteRepository;
@@ -259,26 +267,48 @@ class PairingIntegrationTest {
     }
 
     @Test
-    @DisplayName("Unpair endpoint returns 501 UNPAIRING_POLICY_PENDING under OD-03")
-    void shouldReturn501ForUnpairPendingDecision() throws Exception {
-        // Pair A and B first
+    @DisplayName("Unpair ends membership and keeps stored photos")
+    void shouldEndCoupleAndKeepPhotos() throws Exception {
         String inviteJson = mockMvc.perform(post("/api/v1/couple-invites")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-
         String inviteCode = objectMapper.readTree(inviteJson).get("inviteCode").asText();
-
         mockMvc.perform(post("/api/v1/couples/join")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new JoinCoupleRequest(inviteCode))))
                 .andExpect(status().isCreated());
 
-        // User A calls DELETE /api/v1/couples/me
+        mockMvc.perform(multipart("/api/v1/photos")
+                        .file(new MockMultipartFile("file", "photo.png", "image/png", png()))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isCreated());
+        long photosBefore = photoRepository.count();
+
         mockMvc.perform(delete("/api/v1/couples/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
-                .andExpect(status().isNotImplemented())
-                .andExpect(jsonPath("$.code", is("UNPAIRING_POLICY_PENDING")));
+                .andExpect(status().isNoContent());
+
+        assertThat(photoRepository.count()).isEqualTo(photosBefore);
+        mockMvc.perform(get("/api/v1/couples/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/couples/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/photos/latest").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/couple-invites").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB))
+                .andExpect(status().isCreated());
+    }
+
+    private static byte[] png() {
+        try {
+            var output = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+            return output.toByteArray();
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }

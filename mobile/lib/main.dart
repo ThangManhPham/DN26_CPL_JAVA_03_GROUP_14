@@ -12,10 +12,13 @@ import 'core/state/auth_controller.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'data/photo_repository.dart';
+import 'features/albums/data/album_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/calendar/data/calendar_repository.dart';
 import 'features/calendar/data/anniversary_notifications.dart';
+import 'features/moments/data/moments_repository.dart';
 import 'features/pairing/data/pairing_repository.dart';
+import 'features/planner/data/date_plan_repository.dart';
 import 'features/timeline/data/timeline_repository.dart';
 import 'firebase_options.dart';
 import 'ios_widget_bridge.dart';
@@ -67,6 +70,9 @@ Future<void> main() async {
               onUnauthenticated: auth.forceLogout,
             ),
       calendar: AppConfig.useMock ? null : ApiCalendarRepository(client),
+      albums: AppConfig.useMock ? null : ApiAlbumRepository(client),
+      plans: AppConfig.useMock ? null : ApiDatePlanRepository(client),
+      moments: AppConfig.useMock ? null : ApiMomentsRepository(client),
       push: push,
       messengerKey: messengerKey,
     ),
@@ -103,6 +109,9 @@ class OurSpaceApp extends StatefulWidget {
     required this.timeline,
     required this.photos,
     this.calendar,
+    this.albums,
+    this.plans,
+    this.moments,
     this.push,
     this.messengerKey,
   });
@@ -112,6 +121,9 @@ class OurSpaceApp extends StatefulWidget {
   final TimelineRepository timeline;
   final PhotoRepository photos;
   final CalendarRepository? calendar;
+  final ApiAlbumRepository? albums;
+  final ApiDatePlanRepository? plans;
+  final ApiMomentsRepository? moments;
   final AppPushBridge? push;
   final GlobalKey<ScaffoldMessengerState>? messengerKey;
 
@@ -183,6 +195,9 @@ class _OurSpaceAppState extends State<OurSpaceApp> {
       photos: widget.photos,
       timeline: widget.timeline,
       calendar: widget.calendar,
+      albums: widget.albums,
+      plans: widget.plans,
+      moments: widget.moments,
     ),
   );
 }

@@ -52,6 +52,7 @@ class PhotoItem {
     required this.createdAt,
     required this.imagePath,
     required this.reactions,
+    this.note,
   });
 
   final String id;
@@ -66,6 +67,7 @@ class PhotoItem {
 
   /// Đường dẫn API có xác thực (không phải URL công khai vĩnh viễn).
   final String imagePath;
+  final String? note;
 
   final List<PhotoReaction> reactions;
 
@@ -95,6 +97,7 @@ class PhotoItem {
   PhotoItem copyWith({
     List<PhotoReaction>? reactions,
     String? senderDisplayName,
+    String? note,
   }) => PhotoItem(
     id: id,
     coupleId: coupleId,
@@ -104,6 +107,7 @@ class PhotoItem {
     sizeBytes: sizeBytes,
     createdAt: createdAt,
     imagePath: imagePath,
+    note: note ?? this.note,
     reactions: reactions ?? this.reactions,
   );
 
@@ -116,6 +120,7 @@ class PhotoItem {
     'sizeBytes': sizeBytes,
     'createdAt': createdAt.toIso8601String(),
     'imagePath': imagePath,
+    'note': note,
     'reactions': reactions.map((r) => {
       'userId': r.userId,
       'type': r.type.wire,
@@ -139,6 +144,7 @@ class PhotoItem {
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       imagePath:
           json['imagePath'] as String? ?? '/api/v1/photos/${json['id']}/image',
+      note: json['note'] as String?,
       reactions: (json['reactions'] as List<dynamic>? ?? const [])
           .whereType<Map<dynamic, dynamic>>()
           .map((item) => PhotoReaction.tryParse(item.cast<String, dynamic>()))

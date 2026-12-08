@@ -15,17 +15,20 @@ class SharedPhoto {
     required this.senderId,
     required this.createdAt,
     required this.imagePath,
+    this.note,
   });
   final String id;
   final String senderId;
   final DateTime createdAt;
   final String imagePath;
+  final String? note;
 
   factory SharedPhoto.fromJson(Map<String, dynamic> json) => SharedPhoto(
     id: json['id'] as String,
     senderId: json['senderId'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),
     imagePath: json['imagePath'] as String,
+    note: json['note'] as String?,
   );
 }
 
@@ -41,8 +44,9 @@ abstract class PhotoRepository {
     String token,
     Uint8List bytes,
     String mimeType,
-    String requestId,
-  );
+    String requestId, {
+    String? note,
+  });
 }
 
 class HttpPhotoRepository implements PhotoRepository {
@@ -81,8 +85,9 @@ class HttpPhotoRepository implements PhotoRepository {
     String token,
     Uint8List bytes,
     String mimeType,
-    String requestId,
-  ) async {
+    String requestId, {
+    String? note,
+  }) async {
     final request =
         http.MultipartRequest('POST', _base.resolve('/api/v1/photos'))
           ..headers.addAll(_headers(token))
@@ -95,6 +100,8 @@ class HttpPhotoRepository implements PhotoRepository {
               contentType: MediaType.parse(mimeType),
             ),
           );
+    final caption = note?.trim();
+    if (caption != null && caption.isNotEmpty) request.fields['note'] = caption;
     final response = await http.Response.fromStream(
       await _client.send(request),
     );
@@ -123,11 +130,23 @@ class HttpPhotoRepository implements PhotoRepository {
       throw const PhotoException('Ảnh quá lớn (tối đa 10 MB).');
     }
     if (response.statusCode == 400) {
+      final code = _errorCode(response);
+      if (code == 'INVALID_PHOTO_NOTE') {
+        throw const PhotoException('Ghi chú tối đa 80 ký tự.');
+      }
       throw const PhotoException(
         'Ảnh không hợp lệ. Chỉ hỗ trợ JPEG hoặc PNG, tối đa 10 MB.',
       );
     }
     throw const PhotoException('Không thể tải ảnh. Vui lòng thử lại.');
+  }
+
+  String? _errorCode(http.Response response) {
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map) return body['code'] as String?;
+    } catch (_) {}
+    return null;
   }
 }
 
@@ -165,14 +184,17 @@ class MockPhotoRepository implements PhotoRepository {
     String token,
     Uint8List bytes,
     String mimeType,
-    String requestId,
-  ) async {
+    String requestId, {
+    String? note,
+  }) async {
     final user = _currentUser();
+    final caption = note?.trim();
     final photo = SharedPhoto(
       id: requestId,
       senderId: user?.id ?? 'mock-me',
       createdAt: DateTime.now(),
       imagePath: '/api/v1/photos/$requestId/image',
+      note: caption == null || caption.isEmpty ? null : caption,
     );
     _latestPhoto = photo;
     _bytesByPath[photo.imagePath] = bytes;
@@ -189,6 +211,7 @@ class MockPhotoRepository implements PhotoRepository {
         sizeBytes: bytes.length,
         createdAt: photo.createdAt,
         imagePath: photo.imagePath,
+        note: photo.note,
         reactions: const [],
       ),
       bytes: bytes,

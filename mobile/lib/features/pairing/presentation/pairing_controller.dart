@@ -52,8 +52,7 @@ class PairingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hủy ghép đôi. Backend hiện trả 501 `UNPAIRING_POLICY_PENDING`, UI sẽ
-  /// bắt `ApiException` để báo rõ cho người dùng.
+  /// Hủy ghép đôi: tách hai tài khoản, giữ ảnh, album, lịch và kế hoạch.
   Future<void> unpair() async {
     await _repository.unpair();
     _couple = null;
