@@ -5,6 +5,7 @@ import com.ourspace.identity.dto.*;
 import com.ourspace.identity.entity.User;
 import com.ourspace.identity.repository.UserRepository;
 import com.ourspace.identity.service.IdentityService;
+import com.ourspace.photo.PhotoStorage;
 import com.ourspace.security.TokenService;
 import org.junit.jupiter.api.*;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,7 +26,7 @@ class IdentityServiceTests {
         passwords = mock(PasswordEncoder.class);
         tokens = mock(TokenService.class);
         when(passwords.encode(anyString())).thenReturn("dummy-hash");
-        service = new IdentityService(users, passwords, tokens);
+        service = new IdentityService(users, passwords, tokens, mock(PhotoStorage.class), mock(com.ourspace.pairing.repository.CoupleRepository.class), mock(com.ourspace.pairing.repository.CoupleMemberRepository.class));
     }
 
     @Test void unknownEmailStillChecksPasswordAndNeverIssuesToken() {

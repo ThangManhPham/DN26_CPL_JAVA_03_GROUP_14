@@ -45,16 +45,8 @@ struct PhotoProvider: TimelineProvider {
 struct OurSpaceWidgetView: View {
   let entry: PhotoEntry
 
-  private var content: some View {
-    ZStack(alignment: .bottom) {
-      if let image = entry.image {
-        Image(uiImage: image).resizable().scaledToFill()
-      } else {
-        VStack(spacing: 8) {
-          Image(systemName: "heart.fill").foregroundStyle(Color(red: 0.78, green: 0.31, blue: 0.44))
-          Text("Chưa có ảnh chung").font(.caption).foregroundStyle(.secondary)
-        }
-      }
+  private var note: some View {
+    Group {
       if !entry.note.isEmpty {
         Text(entry.note)
           .font(.caption.weight(.semibold))
@@ -64,18 +56,34 @@ struct OurSpaceWidgetView: View {
           .padding(.horizontal, 8)
           .padding(.vertical, 6)
           .frame(maxWidth: .infinity)
-          .background(Color.black.opacity(0.45))
+          .background(Color.black.opacity(0.72))
       }
     }
   }
 
+  private var empty: some View {
+    VStack(spacing: 8) {
+      Image(systemName: "heart.fill").foregroundStyle(Color(red: 0.78, green: 0.31, blue: 0.44))
+      Text("Chưa có ảnh chung").font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
   var body: some View {
-    if #available(iOSApplicationExtension 17.0, *) {
-      content.containerBackground(for: .widget) {
+    GeometryReader { proxy in
+      ZStack(alignment: .bottom) {
+        if entry.image == nil {
+          empty
+        }
+        note
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+    }
+    .containerBackground(for: .widget) {
+      if let image = entry.image {
+        Image(uiImage: image).resizable().scaledToFill()
+      } else {
         Color(red: 0.99, green: 0.91, blue: 0.93)
       }
-    } else {
-      content.background(Color(red: 0.99, green: 0.91, blue: 0.93))
     }
   }
 }
@@ -90,6 +98,7 @@ struct OurSpaceWidget: Widget {
     .configurationDisplayName("OurSpace")
     .description("Khoảnh khắc mới nhất của hai bạn.")
     .supportedFamilies([.systemSmall, .systemMedium])
+    .contentMarginsDisabled()
   }
 }
 

@@ -79,6 +79,34 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> uploadAvatar(Uint8List bytes, String mimeType) async {
+    final current = _session;
+    if (current == null) return;
+    final user = await _repository.uploadAvatar(current.token, bytes, mimeType);
+    _session = current.withUser(user);
+    notifyListeners();
+  }
+
+  Future<void> clearAvatar() async {
+    final current = _session;
+    if (current == null) return;
+    final user = await _repository.clearAvatar(current.token);
+    _session = current.withUser(user);
+    notifyListeners();
+  }
+
+  /// Ảnh đại diện của chính mình hoặc người trong cặp. Không có ảnh thì `null`.
+  Future<Uint8List?> avatarOf(String userId) async {
+    final current = _session;
+    if (current == null) return null;
+    try {
+      return await _repository.avatarImage(current.token, userId);
+    } on ApiException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
   Future<void> refreshProfile() async {
     final current = _session;
     if (current == null) return;

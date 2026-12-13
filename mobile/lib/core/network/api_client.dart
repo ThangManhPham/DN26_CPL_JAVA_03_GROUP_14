@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:http_parser/http_parser.dart';
 
 import 'api_exception.dart';
 
@@ -85,6 +86,26 @@ class ApiClient {
   }) => _json(
     () => _dio.patch<dynamic>(path, data: body, options: _options(headers)),
   );
+
+  Future<Map<String, dynamic>> postMultipart(
+    String path, {
+    required String fieldName,
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+    Map<String, String>? headers,
+  }) {
+    final form = FormData.fromMap({
+      fieldName: MultipartFile.fromBytes(
+        bytes,
+        filename: filename,
+        contentType: MediaType.parse(contentType),
+      ),
+    });
+    return _json(
+      () => _dio.post<dynamic>(path, data: form, options: _options(headers)),
+    );
+  }
 
   Future<Map<String, dynamic>> deleteJson(
     String path, {

@@ -62,7 +62,8 @@ void main() {
       await tester.tap(find.byKey(const Key('joinInviteSubmit')));
       await tester.pumpAndSettle();
 
-      // Couple Home hiển thị thông tin cặp đôi.
+      await tester.tap(find.byKey(const Key('openMenu')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('coupleTitle')), findsOneWidget);
       expect(find.text('Bạn và Alex'), findsOneWidget);
       expect(find.byKey(const Key('member_mock-1')), findsOneWidget);
@@ -131,7 +132,7 @@ void main() {
     );
   });
 
-  testWidgets('từ Couple Home mở được Timeline của hai bạn', (tester) async {
+  testWidgets('Couple Home không còn mục Timeline trong thanh bên', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -153,12 +154,10 @@ void main() {
     await tester.pumpAndSettle();
     await login(tester, 'alex@ourspace.dev', 'Password123!');
 
-    expect(find.byKey(const Key('coupleTitle')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('openTimeline')));
-    await tester.tap(find.byKey(const Key('openTimeline')));
+    await tester.tap(find.byKey(const Key('openMenu')));
     await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('timelineList')), findsOneWidget);
-    expect(find.byKey(const Key('photo_mock-photo-1')), findsOneWidget);
+    expect(find.byKey(const Key('coupleTitle')), findsOneWidget);
+    expect(find.byKey(const Key('openTimeline')), findsNothing);
+    expect(find.text('Timeline của hai bạn'), findsNothing);
   });
 }

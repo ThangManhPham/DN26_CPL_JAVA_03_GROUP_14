@@ -5,6 +5,7 @@ class CoupleMember {
     required this.email,
     required this.role,
     required this.joinedAt,
+    this.hasAvatar = false,
   });
 
   final String id;
@@ -12,6 +13,7 @@ class CoupleMember {
   final String email;
   final String role;
   final DateTime? joinedAt;
+  final bool hasAvatar;
 
   factory CoupleMember.fromJson(Map<String, dynamic> json) => CoupleMember(
     id: json['id'] as String,
@@ -19,6 +21,7 @@ class CoupleMember {
     email: json['email'] as String? ?? '',
     role: json['role'] as String? ?? 'MEMBER',
     joinedAt: _parseDate(json['joinedAt']),
+    hasAvatar: json['hasAvatar'] as bool? ?? false,
   );
 
   Map<String, dynamic> toJson() => {
@@ -27,6 +30,7 @@ class CoupleMember {
     'email': email,
     'role': role,
     'joinedAt': joinedAt?.toIso8601String(),
+    'hasAvatar': hasAvatar,
   };
 }
 

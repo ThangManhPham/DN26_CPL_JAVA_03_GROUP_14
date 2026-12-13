@@ -68,7 +68,8 @@ import UserNotifications
             result(FlutterError(code: "INVALID_IMAGE", message: "Expected image bytes.", details: nil))
             return
           }
-          try bytes.data.write(to: fileURL, options: .atomic)
+          let jpeg = Self.widgetJPEG(bytes.data)
+          try jpeg.write(to: fileURL, options: .atomic)
           if note.isEmpty {
             try? FileManager.default.removeItem(at: noteURL)
           } else {
@@ -93,6 +94,24 @@ import UserNotifications
         result(FlutterError(code: "WIDGET_WRITE_FAILED", message: error.localizedDescription, details: nil))
       }
     }
+  }
+
+  /// WidgetKit archives the decoded bitmap. A full camera frame can collapse the
+  /// widget view, so the shared file is a small JPEG.
+  private static func widgetJPEG(_ data: Data) -> Data {
+    guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else {
+      return data
+    }
+    let maxSide: CGFloat = 800
+    let longest = max(image.size.width, image.size.height)
+    let scale = min(1, maxSide / longest)
+    let target = CGSize(width: floor(image.size.width * scale), height: floor(image.size.height * scale))
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1
+    let rendered = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: target))
+    }
+    return rendered.jpegData(compressionQuality: 0.82) ?? data
   }
 }
 

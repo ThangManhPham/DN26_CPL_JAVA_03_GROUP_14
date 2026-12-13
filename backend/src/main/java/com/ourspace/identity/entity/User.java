@@ -36,6 +36,7 @@ public class User {
     public String getDisplayName() { return displayName; }
     public String getPasswordHash() { return passwordHash; }
     public void setDisplayName(String value) { displayName = value; }
+    public String getAvatarKey() { return avatarKey; }
     public void setAvatarKey(String value) { avatarKey = value; }
     public UserResponse toResponse() { return new UserResponse(id, email, displayName, avatarKey); }
 }

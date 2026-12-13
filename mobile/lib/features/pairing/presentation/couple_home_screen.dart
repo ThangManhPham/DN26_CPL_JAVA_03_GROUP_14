@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/state/auth_controller.dart';
@@ -9,12 +11,15 @@ import '../../albums/presentation/albums_screen.dart';
 import '../../auth/presentation/profile_screen.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../calendar/presentation/couple_calendar_screen.dart';
+import '../../chat/data/chat_repository.dart';
+import '../../chat/presentation/chat_screen.dart';
 import '../../moments/data/moments_repository.dart';
 import '../../moments/presentation/moments_screen.dart';
 import '../../planner/data/date_plan_repository.dart';
 import '../../planner/presentation/date_plans_screen.dart';
 import '../../timeline/data/timeline_repository.dart';
-import '../../timeline/presentation/timeline_screen.dart';
+import '../data/pairing_models.dart';
+import 'locket_camera.dart';
 import 'pairing_controller.dart';
 
 /// Couple Home: thông tin cặp đôi và lối vào ảnh, timeline, lịch, album, kế hoạch.
@@ -31,6 +36,7 @@ class CoupleHomeScreen extends StatefulWidget {
     this.albums,
     this.plans,
     this.moments,
+    this.chat,
   });
 
   final AuthController auth;
@@ -42,14 +48,17 @@ class CoupleHomeScreen extends StatefulWidget {
   final ApiAlbumRepository? albums;
   final ApiDatePlanRepository? plans;
   final ApiMomentsRepository? moments;
+  final ApiChatRepository? chat;
 
   @override
   State<CoupleHomeScreen> createState() => _CoupleHomeScreenState();
 }
 
 class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
+  final _scaffold = GlobalKey<ScaffoldState>();
   bool _busy = false;
   String? _actionError;
+  int _avatarRevision = 0;
 
   Future<void> _confirmUnpair() async {
     final confirmed =
@@ -101,26 +110,11 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
     if (couple == null || user == null) return const SizedBox.shrink();
     final partner = couple.partnerOf(widget.userId);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Không gian của hai bạn'),
-        actions: [
-          IconButton(
-            key: const Key('openProfile'),
-            tooltip: 'Mở hồ sơ',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ProfileScreen(auth: widget.auth),
-              ),
-            ),
-            icon: const Icon(Icons.person_outline),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: ListView(
+      key: _scaffold,
+      drawerEnableOpenDragGesture: false,
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
                 Container(
@@ -164,13 +158,10 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                   ListTile(
                     key: Key('member_${member.id}'),
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: AppColors.softRose,
-                      child: Text(
-                        member.displayName.isEmpty
-                            ? '?'
-                            : member.displayName.characters.first.toUpperCase(),
-                      ),
+                    leading: _MemberAvatar(
+                      key: ValueKey('avatar_${member.id}_$_avatarRevision'),
+                      auth: widget.auth,
+                      member: member,
                     ),
                     title: Text(
                       member.id == widget.userId
@@ -180,18 +171,40 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                     subtitle: Text(_roleLabel(member.role)),
                   ),
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  key: const Key('openTimeline'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TimelineScreen(
-                        repository: widget.timeline,
-                        currentUserId: widget.userId,
+                ListTile(
+                  key: const Key('openProfile'),
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Hồ sơ'),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ProfileScreen(auth: widget.auth),
                       ),
-                    ),
-                  ),
-                  icon: const Icon(Icons.auto_awesome_mosaic_outlined),
-                  label: const Text('Timeline của hai bạn'),
+                    );
+                    if (!mounted) return;
+                    await widget.controller.load();
+                    if (mounted) setState(() => _avatarRevision++);
+                  },
+                ),
+                ListTile(
+                  key: const Key('openChat'),
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: const Text('Phòng chat của hai bạn'),
+                  enabled: widget.chat != null,
+                  subtitle: widget.chat == null
+                      ? const Text('Chưa có trong dữ liệu mẫu.')
+                      : null,
+                  onTap: widget.chat == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ChatScreen(
+                              chat: widget.chat!,
+                              userId: widget.userId,
+                              partnerName: partner?.displayName ?? 'Người ấy',
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
@@ -328,8 +341,28 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                 ),
               ],
             ),
-          ),
         ),
+      ),
+      body: LocketCamera(
+        key: const Key('locketCamera'),
+        photos: widget.photos,
+        timeline: widget.timeline,
+        token: widget.auth.token ?? '',
+        userId: widget.userId,
+        partnerName: partner?.displayName ?? 'người ấy',
+        onOpenMenu: () => _scaffold.currentState?.openDrawer(),
+        chat: widget.chat,
+        onOpenChat: widget.chat == null
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChatScreen(
+                    chat: widget.chat!,
+                    userId: widget.userId,
+                    partnerName: partner?.displayName ?? 'Người ấy',
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -339,4 +372,44 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
 
   static String _roleLabel(String role) =>
       role == 'OWNER' ? 'Người tạo cặp đôi' : 'Thành viên';
+}
+
+class _MemberAvatar extends StatefulWidget {
+  const _MemberAvatar({super.key, required this.auth, required this.member});
+
+  final AuthController auth;
+  final CoupleMember member;
+
+  @override
+  State<_MemberAvatar> createState() => _MemberAvatarState();
+}
+
+class _MemberAvatarState extends State<_MemberAvatar> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!widget.member.hasAvatar) return;
+    final bytes = await widget.auth.avatarOf(widget.member.id);
+    if (mounted && bytes != null) setState(() => _bytes = bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = widget.member.displayName.isEmpty
+        ? '?'
+        : widget.member.displayName.characters.first.toUpperCase();
+    return CircleAvatar(
+      backgroundColor: AppColors.softRose,
+      backgroundImage: _bytes == null ? null : MemoryImage(_bytes!),
+      child: _bytes == null
+          ? Text(initial, style: const TextStyle(color: AppColors.rose))
+          : null,
+    );
+  }
 }

@@ -5,6 +5,7 @@ import '../../../core/widgets/async_states.dart';
 import '../../../data/photo_repository.dart';
 import '../../albums/data/album_repository.dart';
 import '../../calendar/data/calendar_repository.dart';
+import '../../chat/data/chat_repository.dart';
 import '../../moments/data/moments_repository.dart';
 import '../../planner/data/date_plan_repository.dart';
 import '../../timeline/data/timeline_repository.dart';
@@ -27,6 +28,7 @@ class PairingGate extends StatefulWidget {
     this.albums,
     this.plans,
     this.moments,
+    this.chat,
   });
 
   final String userId;
@@ -38,6 +40,7 @@ class PairingGate extends StatefulWidget {
   final ApiAlbumRepository? albums;
   final ApiDatePlanRepository? plans;
   final ApiMomentsRepository? moments;
+  final ApiChatRepository? chat;
 
   @override
   State<PairingGate> createState() => _PairingGateState();
@@ -89,6 +92,7 @@ class _PairingGateState extends State<PairingGate> {
         albums: widget.albums,
         plans: widget.plans,
         moments: widget.moments,
+        chat: widget.chat,
       );
     },
   );

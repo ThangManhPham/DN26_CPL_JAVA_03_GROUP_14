@@ -42,7 +42,8 @@ public class CoupleService {
                         m.getUser().getDisplayName(),
                         m.getUser().getEmail(),
                         m.getRole(),
-                        m.getJoinedAt()
+                        m.getJoinedAt(),
+                        m.getUser().getAvatarKey() != null
                 ))
                 .toList();
 

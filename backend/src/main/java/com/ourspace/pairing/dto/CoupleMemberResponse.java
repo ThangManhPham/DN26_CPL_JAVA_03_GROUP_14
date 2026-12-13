@@ -10,13 +10,15 @@ public class CoupleMemberResponse {
     private final String email;
     private final String role;
     private final Instant joinedAt;
+    private final boolean hasAvatar;
 
-    public CoupleMemberResponse(UUID id, String displayName, String email, String role, Instant joinedAt) {
+    public CoupleMemberResponse(UUID id, String displayName, String email, String role, Instant joinedAt, boolean hasAvatar) {
         this.id = id;
         this.displayName = displayName;
         this.email = email;
         this.role = role;
         this.joinedAt = joinedAt;
+        this.hasAvatar = hasAvatar;
     }
 
     public UUID getId() {
@@ -37,5 +39,9 @@ public class CoupleMemberResponse {
 
     public Instant getJoinedAt() {
         return joinedAt;
+    }
+
+    public boolean isHasAvatar() {
+        return hasAvatar;
     }
 }

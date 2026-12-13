@@ -15,6 +15,7 @@ import 'data/photo_repository.dart';
 import 'features/albums/data/album_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/calendar/data/calendar_repository.dart';
+import 'features/chat/data/chat_repository.dart';
 import 'features/calendar/data/anniversary_notifications.dart';
 import 'features/moments/data/moments_repository.dart';
 import 'features/pairing/data/pairing_repository.dart';
@@ -73,6 +74,7 @@ Future<void> main() async {
       albums: AppConfig.useMock ? null : ApiAlbumRepository(client),
       plans: AppConfig.useMock ? null : ApiDatePlanRepository(client),
       moments: AppConfig.useMock ? null : ApiMomentsRepository(client),
+      chat: AppConfig.useMock ? null : ApiChatRepository(client),
       push: push,
       messengerKey: messengerKey,
     ),
@@ -112,6 +114,7 @@ class OurSpaceApp extends StatefulWidget {
     this.albums,
     this.plans,
     this.moments,
+    this.chat,
     this.push,
     this.messengerKey,
   });
@@ -124,6 +127,7 @@ class OurSpaceApp extends StatefulWidget {
   final ApiAlbumRepository? albums;
   final ApiDatePlanRepository? plans;
   final ApiMomentsRepository? moments;
+  final ApiChatRepository? chat;
   final AppPushBridge? push;
   final GlobalKey<ScaffoldMessengerState>? messengerKey;
 
@@ -198,6 +202,7 @@ class _OurSpaceAppState extends State<OurSpaceApp> {
       albums: widget.albums,
       plans: widget.plans,
       moments: widget.moments,
+      chat: widget.chat,
     ),
   );
 }

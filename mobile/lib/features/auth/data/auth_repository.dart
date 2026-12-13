@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mock_web_sync.dart';
@@ -13,6 +15,9 @@ abstract class AuthRepository {
   );
   Future<UserProfile> getProfile(String token);
   Future<UserProfile> updateProfile(String token, String displayName);
+  Future<UserProfile> uploadAvatar(String token, Uint8List bytes, String mimeType);
+  Future<UserProfile> clearAvatar(String token);
+  Future<Uint8List> avatarImage(String token, String userId);
 }
 
 class ApiAuthRepository implements AuthRepository {
@@ -68,6 +73,37 @@ class ApiAuthRepository implements AuthRepository {
         ),
       );
 
+  @override
+  Future<UserProfile> uploadAvatar(
+    String token,
+    Uint8List bytes,
+    String mimeType,
+  ) async => UserProfile.fromJson(
+    await _client.postMultipart(
+      '/api/v1/users/me/avatar',
+      fieldName: 'file',
+      bytes: bytes,
+      filename: mimeType == 'image/png' ? 'avatar.png' : 'avatar.jpg',
+      contentType: mimeType,
+      headers: ApiClient.bearer(token),
+    ),
+  );
+
+  @override
+  Future<UserProfile> clearAvatar(String token) async => UserProfile.fromJson(
+    await _client.deleteJson(
+      '/api/v1/users/me/avatar',
+      headers: ApiClient.bearer(token),
+    ),
+  );
+
+  @override
+  Future<Uint8List> avatarImage(String token, String userId) =>
+      _client.getBytes(
+        '/api/v1/users/$userId/avatar',
+        headers: ApiClient.bearer(token),
+      );
+
   static Map<String, dynamic> _asMap(dynamic value) =>
       value is Map ? value.cast<String, dynamic>() : <String, dynamic>{};
 }
@@ -82,6 +118,7 @@ class MockAuthRepository implements AuthRepository {
 
   /// Dùng static để chia sẻ tài khoản giữa các instance (logout/login).
   static final Map<String, ({String password, UserProfile user})> _users = {};
+  static final Map<String, Uint8List> _avatars = {};
   static int _sequence = 0;
 
   static void _save() {
@@ -114,6 +151,7 @@ class MockAuthRepository implements AuthRepository {
   /// Xóa toàn bộ dữ liệu mock (dùng cho test).
   static void clear() {
     _users.clear();
+    _avatars.clear();
     _sequence = 0;
     _save();
   }
@@ -197,10 +235,88 @@ class MockAuthRepository implements AuthRepository {
         id: entry.value.user.id,
         email: entry.value.user.email,
         displayName: displayName,
+        avatarKey: entry.value.user.avatarKey,
       );
       _users[entry.key] = (password: entry.value.password, user: updated);
       _save();
       return updated;
+    }
+    throw const ApiException(
+      statusCode: 401,
+      code: 'UNAUTHORIZED',
+      message: 'Account is no longer available.',
+    );
+  }
+
+  @override
+  Future<UserProfile> uploadAvatar(
+    String token,
+    Uint8List bytes,
+    String mimeType,
+  ) async {
+    _load();
+    await Future<void>.delayed(latency);
+    final updated = _replace(token, (user) {
+      final ext = mimeType == 'image/png' ? 'png' : 'jpg';
+      _avatars[user.id] = bytes;
+      return UserProfile(
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        avatarKey: 'avatars/${user.id}/avatar.$ext',
+      );
+    });
+    return updated;
+  }
+
+  @override
+  Future<UserProfile> clearAvatar(String token) async {
+    _load();
+    await Future<void>.delayed(latency);
+    return _replace(token, (user) {
+      _avatars.remove(user.id);
+      return UserProfile(
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+      );
+    });
+  }
+
+  @override
+  Future<Uint8List> avatarImage(String token, String userId) async {
+    _load();
+    await Future<void>.delayed(latency);
+    _requireToken(token);
+    final bytes = _avatars[userId];
+    if (bytes == null) {
+      throw const ApiException(
+        statusCode: 404,
+        code: 'AVATAR_NOT_FOUND',
+        message: 'No avatar found.',
+      );
+    }
+    return bytes;
+  }
+
+  UserProfile _replace(String token, UserProfile Function(UserProfile user) change) {
+    for (final entry in _users.entries) {
+      if (_tokenFor(entry.value.user.id) != token) continue;
+      final updated = change(entry.value.user);
+      _users[entry.key] = (password: entry.value.password, user: updated);
+      _save();
+      return updated;
+    }
+    throw const ApiException(
+      statusCode: 401,
+      code: 'UNAUTHORIZED',
+      message: 'Account is no longer available.',
+    );
+  }
+
+  void _requireToken(String token) {
+    for (final entry in _users.values) {
+      if (_tokenFor(entry.user.id) == token) return;
     }
     throw const ApiException(
       statusCode: 401,

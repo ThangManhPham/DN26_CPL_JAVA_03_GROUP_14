@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/photo_repository.dart';
 import '../../features/albums/data/album_repository.dart';
 import '../../features/calendar/data/calendar_repository.dart';
+import '../../features/chat/data/chat_repository.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/pairing/data/pairing_repository.dart';
 import '../../features/pairing/presentation/pairing_gate.dart';
@@ -34,6 +35,7 @@ class AppRouter extends StatelessWidget {
     this.albums,
     this.plans,
     this.moments,
+    this.chat,
   });
 
   final AuthController auth;
@@ -44,6 +46,7 @@ class AppRouter extends StatelessWidget {
   final ApiAlbumRepository? albums;
   final ApiDatePlanRepository? plans;
   final ApiMomentsRepository? moments;
+  final ApiChatRepository? chat;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -70,6 +73,7 @@ class AppRouter extends StatelessWidget {
         albums: albums,
         plans: plans,
         moments: moments,
+        chat: chat,
       );
     },
   );

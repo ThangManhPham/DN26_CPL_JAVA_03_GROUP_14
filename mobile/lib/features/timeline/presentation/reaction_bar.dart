@@ -12,6 +12,7 @@ class ReactionBar extends StatelessWidget {
     required this.currentUserId,
     required this.onSelect,
     this.busy = false,
+    this.compact = false,
   });
 
   final PhotoItem photo;
@@ -20,13 +21,14 @@ class ReactionBar extends StatelessWidget {
   /// `null` nghĩa là bỏ reaction hiện tại.
   final ValueChanged<PhotoReactionType?> onSelect;
   final bool busy;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final mine = photo.reactionBy(currentUserId);
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: compact ? 4 : 8,
+      runSpacing: compact ? 4 : 8,
       children: [
         for (final type in PhotoReactionType.values)
           _ReactionChip(
@@ -34,6 +36,7 @@ class ReactionBar extends StatelessWidget {
             type: type,
             selected: mine == type,
             count: photo.countOf(type),
+            compact: compact,
             onTap: busy ? null : () => onSelect(mine == type ? null : type),
           ),
       ],
@@ -48,12 +51,14 @@ class _ReactionChip extends StatelessWidget {
     required this.selected,
     required this.count,
     required this.onTap,
+    this.compact = false,
   });
 
   final PhotoReactionType type;
   final bool selected;
   final int count;
   final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -72,16 +77,20 @@ class _ReactionChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 12,
+            vertical: compact ? 5 : 8,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(type.emoji, style: const TextStyle(fontSize: 16)),
+              Text(type.emoji, style: TextStyle(fontSize: compact ? 14 : 16)),
               if (count > 0) ...[
-                const SizedBox(width: 6),
+                SizedBox(width: compact ? 4 : 6),
                 Text(
                   '$count',
                   style: TextStyle(
+                    fontSize: compact ? 12 : 14,
                     fontWeight: FontWeight.w600,
                     color: selected ? AppColors.rose : AppColors.ink,
                   ),

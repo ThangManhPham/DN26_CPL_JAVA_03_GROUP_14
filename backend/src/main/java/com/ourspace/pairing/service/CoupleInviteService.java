@@ -147,8 +147,8 @@ public class CoupleInviteService {
         log.info("Couple paired successfully: coupleId={}, user1={}, user2={}", couple.getId(), inviter.getId(), joiner.getId());
 
         List<CoupleMemberResponse> memberResponses = List.of(
-                new CoupleMemberResponse(inviter.getId(), inviter.getDisplayName(), inviter.getEmail(), memberInviter.getRole(), memberInviter.getJoinedAt()),
-                new CoupleMemberResponse(joiner.getId(), joiner.getDisplayName(), joiner.getEmail(), memberJoiner.getRole(), memberJoiner.getJoinedAt())
+                new CoupleMemberResponse(inviter.getId(), inviter.getDisplayName(), inviter.getEmail(), memberInviter.getRole(), memberInviter.getJoinedAt(), inviter.getAvatarKey() != null),
+                new CoupleMemberResponse(joiner.getId(), joiner.getDisplayName(), joiner.getEmail(), memberJoiner.getRole(), memberJoiner.getJoinedAt(), joiner.getAvatarKey() != null)
         );
 
         return new CoupleResponse(

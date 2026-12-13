@@ -1,11 +1,16 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as im;
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import 'validators.dart';
 
-/// Màn hồ sơ cá nhân: xem/sửa tên hiển thị, đăng xuất (S1-07).
+/// Màn hồ sơ cá nhân: ảnh đại diện, tên hiển thị, đăng xuất.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.auth});
 
@@ -21,6 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final String _originalName;
   bool _busy = false;
   String? _error;
+  Uint8List? _avatar;
 
   @override
   void initState() {
@@ -35,13 +41,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await widget.auth.refreshProfile();
       if (!mounted) return;
       final latest = widget.auth.user?.displayName;
-      // Chỉ ghi đè khi người dùng chưa sửa ô nhập.
       if (latest != null && _name.text == _originalName) _name.text = latest;
+      await _loadAvatar();
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.userMessage);
     } catch (_) {
       if (mounted) setState(() => _error = 'Không thể tải hồ sơ mới nhất.');
     }
+  }
+
+  Future<void> _loadAvatar() async {
+    final user = widget.auth.user;
+    if (user == null || !user.hasAvatar) {
+      if (mounted) setState(() => _avatar = null);
+      return;
+    }
+    final bytes = await widget.auth.avatarOf(user.id);
+    if (mounted) setState(() => _avatar = bytes);
   }
 
   @override
@@ -77,9 +93,108 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  Future<void> _chooseAvatar() async {
+    if (_busy) return;
+    final choice = await showModalBottomSheet<_AvatarChoice>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('avatarGallery'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Chọn từ thư viện'),
+              onTap: () => Navigator.of(sheetContext).pop(_AvatarChoice.gallery),
+            ),
+            ListTile(
+              key: const Key('avatarCamera'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Chụp ảnh'),
+              onTap: () => Navigator.of(sheetContext).pop(_AvatarChoice.camera),
+            ),
+            if (_avatar != null || widget.auth.user?.hasAvatar == true)
+              ListTile(
+                key: const Key('avatarClear'),
+                leading: const Icon(Icons.hide_image_outlined),
+                title: const Text('Gỡ ảnh đại diện'),
+                onTap: () => Navigator.of(sheetContext).pop(_AvatarChoice.clear),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == _AvatarChoice.clear) {
+      final cleared = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Gỡ ảnh đại diện?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Giữ ảnh'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Gỡ'),
+            ),
+          ],
+        ),
+      );
+      if (cleared == true) await _clearAvatar();
+      return;
+    }
+    final picked = await ImagePicker().pickImage(
+      source: choice == _AvatarChoice.camera ? ImageSource.camera : ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    await _upload(await picked.readAsBytes());
+  }
+
+  Future<void> _upload(Uint8List raw) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final prepared = await _asAvatar(raw);
+      await widget.auth.uploadAvatar(prepared.$1, prepared.$2);
+      if (mounted) setState(() => _avatar = prepared.$1);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.userMessage);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Không đặt được ảnh đại diện. Thử JPEG hoặc PNG.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _clearAvatar() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.auth.clearAvatar();
+      if (mounted) setState(() => _avatar = null);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.userMessage);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Không gỡ được ảnh đại diện.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.auth.user;
+    final initial = user == null || user.displayName.isEmpty
+        ? '?'
+        : user.displayName.characters.first.toUpperCase();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hồ sơ của tôi'),
@@ -98,17 +213,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
-                      CircleAvatar(
-                        radius: 42,
-                        backgroundColor: AppColors.softRose,
-                        child: Text(
-                          user.displayName.isEmpty
-                              ? '?'
-                              : user.displayName.characters.first
-                                    .toUpperCase(),
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(color: AppColors.rose),
+                      Center(
+                        child: Semantics(
+                          button: true,
+                          label: 'Đặt ảnh đại diện',
+                          child: InkWell(
+                            key: const Key('avatarButton'),
+                            customBorder: const CircleBorder(),
+                            onTap: _busy ? null : _chooseAvatar,
+                            child: CircleAvatar(
+                              radius: 52,
+                              backgroundColor: AppColors.softRose,
+                              backgroundImage: _avatar == null ? null : MemoryImage(_avatar!),
+                              child: _avatar == null
+                                  ? Text(
+                                      initial,
+                                      style: Theme.of(context).textTheme.headlineMedium
+                                          ?.copyWith(color: AppColors.rose),
+                                    )
+                                  : null,
+                            ),
+                          ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        key: const Key('changeAvatar'),
+                        onPressed: _busy ? null : _chooseAvatar,
+                        child: const Text('Đặt ảnh đại diện'),
+                      ),
+                      const Text(
+                        'Ảnh chỉ bạn và người ấy xem được. JPEG hoặc PNG, tối đa 10 MB.',
+                        textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 28),
                       Text(
@@ -182,4 +318,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+enum _AvatarChoice { gallery, camera, clear }
+
+String? _imageKind(Uint8List bytes) {
+  if (bytes.length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 8 &&
+      bytes[0] == 137 &&
+      bytes[1] == 80 &&
+      bytes[2] == 78 &&
+      bytes[3] == 71) {
+    return 'image/png';
+  }
+  return null;
+}
+
+Future<(Uint8List, String)> _asAvatar(Uint8List bytes) async {
+  final kind = _imageKind(bytes);
+  if (kind != null && bytes.length <= 10 * 1024 * 1024) {
+    return (bytes, kind);
+  }
+  final codec = await ui.instantiateImageCodec(bytes, targetWidth: 800);
+  final frame = await codec.getNextFrame();
+  final image = frame.image;
+  final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  final width = image.width;
+  final height = image.height;
+  image.dispose();
+  if (raw == null) throw StateError('empty image');
+  final pixels = raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes);
+  final decoded = im.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: pixels.buffer,
+    numChannels: 4,
+    order: im.ChannelOrder.rgba,
+  );
+  final jpeg = Uint8List.fromList(im.encodeJpg(decoded, quality: 85));
+  if (jpeg.length > 10 * 1024 * 1024) throw StateError('too large');
+  return (jpeg, 'image/jpeg');
 }
