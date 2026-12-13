@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'core/state/photo_feed_bus.dart';
+import 'core/widgets/vietnamese_text_field.dart';
 import 'data/photo_repository.dart';
 import 'ios_widget_bridge.dart';
 
@@ -248,7 +249,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
               child: Image.memory(_selected!, height: 190, fit: BoxFit.cover),
             ),
             const SizedBox(height: 12),
-            TextField(
+            VietnameseTextField(
               key: const Key('photoNoteField'),
               controller: _note,
               maxLength: 80,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../data/date_plan_repository.dart';
+import 'date_plan_editor.dart';
 
 class DatePlansScreen extends StatefulWidget {
   const DatePlansScreen({super.key, required this.plans});
@@ -13,17 +15,11 @@ class DatePlansScreen extends StatefulWidget {
 }
 
 class _DatePlansScreenState extends State<DatePlansScreen> {
-  final _title = TextEditingController();
-  final _city = TextEditingController();
-  final _budget = TextEditingController(text: '200000');
-  final _duration = TextEditingController(text: '120');
-  final _interests = TextEditingController();
-  final _notes = TextEditingController();
   List<DatePlanItem> _items = const [];
-  String? _editingId;
   String? _error;
-  String? _disclaimer;
   bool _loading = true;
+  String? _togglingId;
+  String? _calendarId;
 
   @override
   void initState() {
@@ -31,15 +27,14 @@ class _DatePlansScreenState extends State<DatePlansScreen> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _title.dispose();
-    _city.dispose();
-    _budget.dispose();
-    _duration.dispose();
-    _interests.dispose();
-    _notes.dispose();
-    super.dispose();
+  List<DatePlanItem> get _visible {
+    final upcoming = _items.where(_isUpcoming).toList();
+    upcoming.sort((left, right) {
+      final start = _earliestDate(left) ?? DateTime(9999);
+      final other = _earliestDate(right) ?? DateTime(9999);
+      return start.compareTo(other);
+    });
+    return upcoming;
   }
 
   Future<void> _load() async {
@@ -57,101 +52,281 @@ class _DatePlansScreenState extends State<DatePlansScreen> {
     }
   }
 
-  DatePlanItem _form({String id = ''}) => DatePlanItem(
-    id: id,
-    title: _title.text.trim(),
-    city: _city.text.trim(),
-    budgetAmount: int.tryParse(_budget.text.trim()) ?? -1,
-    currency: 'VND',
-    durationMinutes: int.tryParse(_duration.text.trim()) ?? 0,
-    interests: _interests.text.trim(),
-    notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-    status: 'MANUAL',
-    verified: false,
-  );
-
-  Future<void> _save() async {
+  Future<void> _toCalendar(DatePlanItem plan) async {
+    if (_calendarId != null) return;
+    setState(() {
+      _calendarId = plan.id;
+      _error = null;
+    });
     try {
-      final plan = _form(id: _editingId ?? '');
-      if (_editingId == null) {
-        await widget.plans.create(plan);
-      } else {
-        await widget.plans.edit(plan);
-      }
-      _editingId = null;
-      _clear();
-      await _load();
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.userMessage);
-    }
-  }
-
-  Future<void> _suggest() async {
-    try {
-      final draft = await widget.plans.suggest(
-        city: _city.text.trim(),
-        budgetAmount: int.tryParse(_budget.text.trim()) ?? -1,
-        durationMinutes: int.tryParse(_duration.text.trim()) ?? 0,
-        interests: _interests.text.trim(),
-      );
+      final latest = await widget.plans.toCalendar(plan.id);
       if (!mounted) return;
-      setState(() => _disclaimer = draft.disclaimer ?? draft.suggestion);
-      await _load();
+      setState(() {
+        _items = [
+          for (final item in _items)
+            if (item.id == latest.id) latest else item,
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã đưa lên lịch chung. Mở Lịch để xem.')),
+      );
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.userMessage);
+    } finally {
+      if (mounted) setState(() => _calendarId = null);
     }
   }
 
-  void _clear() {
-    _title.clear();
-    _city.clear();
-    _interests.clear();
-    _notes.clear();
-    _disclaimer = null;
+  Future<void> _open({DatePlanItem? plan}) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DatePlanEditor(plans: widget.plans, plan: plan),
+      ),
+    );
+    if (mounted) await _load();
   }
 
-  void _edit(DatePlanItem plan) {
-    _editingId = plan.id;
-    _title.text = plan.title;
-    _city.text = plan.city;
-    _budget.text = plan.budgetAmount.toString();
-    _duration.text = plan.durationMinutes.toString();
-    _interests.text = plan.interests;
-    _notes.text = plan.notes ?? '';
-    setState(() => _disclaimer = plan.disclaimer ?? plan.suggestion);
+  Future<void> _toggle(DatePlanItem plan, PlanStep step) async {
+    if (_togglingId != null) return;
+    final next = plan.copyWith(
+      steps: [
+        for (final item in plan.steps)
+          item.id == step.id ? item.copyWith(done: !item.done) : item,
+      ],
+    );
+    setState(() {
+      _togglingId = plan.id;
+      _error = null;
+      _items = [for (final item in _items) if (item.id == plan.id) next else item];
+    });
+    try {
+      final saved = await widget.plans.edit(next);
+      if (!mounted) return;
+      setState(() {
+        _items = [for (final item in _items) if (item.id == saved.id) saved else item];
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.userMessage);
+      await _load();
+    } finally {
+      if (mounted) setState(() => _togglingId = null);
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Kế hoạch hẹn')),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        if (_error != null) Text(_error!, key: const Key('planError')),
-        if (_loading) const LinearProgressIndicator(),
-        TextField(key: const Key('planTitle'), controller: _title, decoration: const InputDecoration(labelText: 'Tên kế hoạch')),
-        TextField(key: const Key('planCity'), controller: _city, decoration: const InputDecoration(labelText: 'Thành phố')),
-        TextField(controller: _budget, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ngân sách (VND)')),
-        TextField(controller: _duration, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Thời lượng (phút, 30–1440)')),
-        TextField(controller: _interests, decoration: const InputDecoration(labelText: 'Sở thích')),
-        TextField(controller: _notes, decoration: const InputDecoration(labelText: 'Ghi chú')),
-        const SizedBox(height: 12),
-        FilledButton(key: const Key('savePlan'), onPressed: _save, child: Text(_editingId == null ? 'Lưu kế hoạch' : 'Lưu chỉnh sửa')),
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: _suggest, child: const Text('Xin bản nháp gợi ý')),
-        if (_disclaimer != null) ...[
-          const SizedBox(height: 12),
-          Text(_disclaimer!, key: const Key('planDisclaimer')),
-        ],
-        const SizedBox(height: 16),
-        for (final plan in _items)
-          ListTile(
-            key: Key('plan_${plan.id}'),
-            title: Text(plan.title),
-            subtitle: Text('${plan.city} · ${plan.status}${plan.verified ? '' : ' · chưa kiểm chứng'}'),
-            onTap: () => _edit(plan),
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kế hoạch hẹn')),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('createPlan'),
+        onPressed: () => _open(),
+        icon: const Icon(Icons.add),
+        label: const Text('Tạo mới'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
+          children: [
+            const Text(
+              'Hai bạn cùng xem và sửa. Buổi đã qua ngày tự ẩn. Nếu lưu trùng lúc, người sau được nhắc tải bản mới.',
+              style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF6F676C)),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_error!, key: const Key('planError'), style: const TextStyle(color: AppColors.rose)),
+              ),
+            if (_loading) const LinearProgressIndicator(),
+            if (!_loading && visible.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 48),
+                child: Column(
+                  children: [
+                    Icon(Icons.event_note_outlined, size: 48, color: AppColors.rose),
+                    SizedBox(height: 16),
+                    Text(
+                      'Chưa có kế hoạch nào',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Tạo buổi hẹn đầu tiên. Việc đã qua ngày sẽ không còn hiện ở đây.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF6F676C)),
+                    ),
+                  ],
+                ),
+              ),
+            for (final plan in visible) _planCard(plan),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _planCard(DatePlanItem plan) {
+    final steps = [...plan.steps]..sort(_compareSteps);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                key: Key('plan_${plan.id}'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _open(plan: plan),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 4, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        plan.title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          plan.city,
+                          if (steps.isEmpty) 'Chưa có to-do',
+                          if (steps.isNotEmpty) '${steps.length} việc',
+                          if (plan.calendarEventId != null) 'Đã lên lịch',
+                        ].join(' · '),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF6F676C)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: Key('planToCalendar_${plan.id}'),
+                  onPressed: _calendarId == plan.id ? null : () => _toCalendar(plan),
+                  icon: Icon(
+                    plan.calendarEventId == null ? Icons.calendar_month_outlined : Icons.event_available_outlined,
+                    size: 18,
+                  ),
+                  label: Text(plan.calendarEventId == null ? 'Đưa lên lịch chung' : 'Đã có trên lịch'),
+                ),
+              ),
+              if (steps.isNotEmpty) const SizedBox(height: 4),
+              for (final step in steps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Checkbox(
+                        key: Key('planTodo_${plan.id}_${step.id}'),
+                        value: step.done,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onChanged: _togglingId == plan.id ? null : (_) => _toggle(plan, step),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _open(plan: plan),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 8, right: 4),
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${_displayDate(step.date)}  ${step.time}  ',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF6F676C),
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: step.task,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      height: 1.3,
+                                      color: AppColors.ink,
+                                      decoration: step.done ? TextDecoration.lineThrough : TextDecoration.none,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
+
+  static bool _isUpcoming(DatePlanItem plan) {
+    final last = _latestDate(plan);
+    if (last == null) return true;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return !last.isBefore(today);
+  }
+
+  static DateTime? _earliestDate(DatePlanItem plan) {
+    DateTime? earliest;
+    for (final step in plan.steps) {
+      final date = _parseDate(step.date);
+      if (date == null) continue;
+      if (earliest == null || date.isBefore(earliest)) earliest = date;
+    }
+    return earliest;
+  }
+
+  static DateTime? _latestDate(DatePlanItem plan) {
+    DateTime? latest;
+    for (final step in plan.steps) {
+      final date = _parseDate(step.date);
+      if (date == null) continue;
+      if (latest == null || date.isAfter(latest)) latest = date;
+    }
+    return latest;
+  }
+
+  static DateTime? _parseDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return null;
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  static int _compareSteps(PlanStep left, PlanStep right) {
+    final byDate = left.date.compareTo(right.date);
+    if (byDate != 0) return byDate;
+    return left.time.compareTo(right.time);
+  }
+
+  static String _displayDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    final day = parsed.day.toString().padLeft(2, '0');
+    final month = parsed.month.toString().padLeft(2, '0');
+    if (parsed.year != DateTime.now().year) return '$day/$month/${parsed.year}';
+    return '$day/$month';
+  }
 }

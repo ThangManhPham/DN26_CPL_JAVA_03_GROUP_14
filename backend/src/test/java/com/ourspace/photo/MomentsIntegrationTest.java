@@ -103,7 +103,8 @@ class MomentsIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(id))
-                .andExpect(jsonPath("$.items[0].body").doesNotExist());
+                .andExpect(jsonPath("$.items[0].body").doesNotExist())
+                .andExpect(jsonPath("$.items[0].hasPhoto").value(false));
         mvc.perform(get("/api/v1/sealed-messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenC))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0));

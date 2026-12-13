@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/vietnamese_text_field.dart';
 import '../../timeline/data/timeline_repository.dart';
 import '../data/album_repository.dart';
 
@@ -160,7 +161,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
           if (_error != null) Text(_error!, key: const Key('albumError')),
           if (_loading) const LinearProgressIndicator(),
           if (open == null) ...[
-            TextField(
+            VietnameseTextField(
               key: const Key('albumTitleField'),
               controller: _title,
               decoration: const InputDecoration(labelText: 'Tên album'),
@@ -185,16 +186,20 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                   icon: const Icon(Icons.close),
                 ),
               ),
-            TextField(
+            VietnameseTextField(
               controller: _notes,
               decoration: const InputDecoration(labelText: 'Ghi chú gửi kèm bản nháp'),
             ),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: open.photos.isEmpty ? null : _draftStory, child: const Text('Tạo bản nháp kỷ niệm')),
+            OutlinedButton(onPressed: open.photos.isEmpty ? null : _draftStory, child: const Text('Viết kỷ niệm từ ảnh')),
             if (_draft != null) ...[
               const SizedBox(height: 12),
-              const Text('Bản nháp, chưa kiểm chứng. Sửa trước khi giữ.'),
-              TextField(controller: _story, maxLines: 5),
+              const Text('Bản nháp bám ghi chú trên ảnh. Sửa cho đúng ký ức của hai bạn.'),
+              VietnameseTextField(
+                controller: _story,
+                maxLines: 5,
+                keyboardType: TextInputType.multiline,
+              ),
               const SizedBox(height: 12),
               FilledButton(onPressed: _saveStory, child: const Text('Lưu câu chữ đã sửa')),
             ],

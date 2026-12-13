@@ -1,5 +1,6 @@
 package com.ourspace.album;
 
+import com.ourspace.ai.LocalDrafts;
 import com.ourspace.common.exception.ApiException;
 import com.ourspace.pairing.service.ActiveCoupleAccess;
 import com.ourspace.photo.Photo;
@@ -100,10 +101,11 @@ public class AlbumService {
         if (note.length() > 500) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STORY_INPUT", "Notes must be 500 characters or fewer.");
         }
-        String text = "Bản nháp, chưa kiểm chứng. Album \"" + album.getTitle() + "\" có "
-                + selectedPhotoIds.size() + " ảnh bạn đã chọn."
-                + (note.isEmpty() ? "" : " Ghi chú của bạn: " + note)
-                + " Hai bạn có thể sửa câu chữ trước khi giữ bản này.";
+        List<LocalDrafts.Moment> moments = new ArrayList<>();
+        for (UUID photoId : selectedPhotoIds) {
+            photos.findById(photoId).ifPresent(photo -> moments.add(new LocalDrafts.Moment(photo.getCreatedAt(), photo.getNote())));
+        }
+        String text = LocalDrafts.memory(album.getTitle(), moments, note);
         MemoryStory story = stories.save(new MemoryStory(UUID.randomUUID(), album.getCoupleId(), album.getId(), userId, text));
         log.info("Memory story draft created");
         return MemoryStoryResponse.from(story);

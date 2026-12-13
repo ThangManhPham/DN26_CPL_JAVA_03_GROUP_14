@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/state/photo_feed_bus.dart';
+import '../../../core/widgets/vietnamese_text_field.dart';
 import '../../../data/photo_repository.dart';
 import '../../../ios_widget_bridge.dart';
 import '../../chat/data/chat_repository.dart';
@@ -367,16 +368,16 @@ class _LocketCameraState extends State<LocketCamera> {
     final chat = widget.chat;
     final text = _comment.text.trim();
     if (chat == null || _commentBusy || text.isEmpty) return;
-    if (photo.senderId == widget.userId) return;
     setState(() {
       _commentBusy = true;
       _commentError = null;
     });
     try {
-      final note = photo.note?.trim();
-      final body = note == null || note.isEmpty
-          ? '📷 $text'
-          : '📷 “${note.length > 60 ? '${note.substring(0, 60)}…' : note}”\n$text';
+      final body = ChatMessage.encodePhotoComment(
+        photoId: photo.id,
+        text: text,
+        note: photo.note,
+      );
       await chat.send(body.length > 1000 ? body.substring(0, 1000) : body);
       _comment.clear();
       _commentOpen = false;
@@ -506,13 +507,11 @@ class _LocketCameraState extends State<LocketCamera> {
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                padding: const EdgeInsets.fromLTRB(8, 0, 4, 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_commentOpen &&
-                        photo.senderId != widget.userId &&
-                        widget.chat != null) ...[
+                    if (_commentOpen && widget.chat != null) ...[
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: const Color(0xE6000000),
@@ -523,7 +522,7 @@ class _LocketCameraState extends State<LocketCamera> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: TextField(
+                                child: VietnameseTextField(
                                   key: Key('photoComment_${photo.id}'),
                                   controller: _comment,
                                   focusNode: _commentFocus,
@@ -604,52 +603,45 @@ class _LocketCameraState extends State<LocketCamera> {
                       const SizedBox(height: 8),
                     ],
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: const Color(0x99000000),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-                                child: ReactionBar(
-                                  photo: photo,
-                                  currentUserId: widget.userId,
-                                  busy: _reactBusy,
-                                  compact: true,
-                                  onSelect: (type) => _react(photo, type),
+                          child: ReactionBar(
+                            photo: photo,
+                            currentUserId: widget.userId,
+                            busy: _reactBusy,
+                            compact: true,
+                            onSelect: (type) => _react(photo, type),
+                          ),
+                        ),
+                        if (widget.chat != null && !_commentOpen)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Material(
+                              color: const Color(0x66000000),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                key: Key('openPhotoComment_${photo.id}'),
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  setState(() {
+                                    _commentOpen = true;
+                                    _commentError = null;
+                                  });
+                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                    if (mounted) _commentFocus.requestFocus();
+                                  });
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: Icon(
+                                    Icons.chat_bubble_outline,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        if (photo.senderId != widget.userId &&
-                            widget.chat != null &&
-                            !_commentOpen)
-                          IconButton(
-                            key: Key('openPhotoComment_${photo.id}'),
-                            tooltip: 'Bình luận ảnh',
-                            visualDensity: VisualDensity.compact,
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              foregroundColor: Colors.white,
-                              shadowColor: Colors.transparent,
-                              surfaceTintColor: Colors.transparent,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _commentOpen = true;
-                                _commentError = null;
-                              });
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (mounted) _commentFocus.requestFocus();
-                              });
-                            },
-                            icon: const Icon(Icons.chat_bubble_outline, size: 22),
                           ),
                       ],
                     ),
@@ -754,7 +746,9 @@ class _LocketCameraState extends State<LocketCamera> {
                           sender: _unreadChat.last.senderDisplayName.isEmpty
                               ? widget.partnerName
                               : _unreadChat.last.senderDisplayName,
-                          body: _unreadChat.last.body,
+                          body: _unreadChat.last.isPhotoComment
+                              ? '📷 ${_unreadChat.last.displayBody}'
+                              : _unreadChat.last.body,
                           onTap: _openChat,
                         ),
                       ),
@@ -827,7 +821,7 @@ class _LocketCameraState extends State<LocketCamera> {
                   if (_error != null)
                     Text(_error!, style: const TextStyle(color: Colors.white)),
                   if (_captured != null)
-                    TextField(
+                    VietnameseTextField(
                       key: const Key('photoNoteField'),
                       controller: _note,
                       maxLength: 80,

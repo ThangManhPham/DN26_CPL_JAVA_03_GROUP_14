@@ -79,6 +79,10 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.of(
                     "EVENT_CONFLICT", "Event changed concurrently. Reload and retry."));
         }
+        if (request.getRequestURI().startsWith("/api/v1/date-plans")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.of(
+                    "PLAN_CONFLICT", "Người ấy vừa lưu kế hoạch này. Tải bản mới rồi sửa tiếp."));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.of(
                 "PROFILE_CONFLICT", "Profile changed concurrently. Reload and retry."));
     }

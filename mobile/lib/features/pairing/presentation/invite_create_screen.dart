@@ -25,7 +25,19 @@ class _InviteCreateScreenState extends State<InviteCreateScreen> {
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_leaveWhenPaired);
     _generate();
+  }
+
+  void _leaveWhenPaired() {
+    if (!mounted || widget.controller.couple == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_leaveWhenPaired);
+    super.dispose();
   }
 
   Future<void> _generate() async {
@@ -42,6 +54,7 @@ class _InviteCreateScreenState extends State<InviteCreateScreen> {
         _invite = invite;
         _busy = false;
       });
+      widget.controller.watchPartner();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -139,6 +152,11 @@ class _InviteBody extends StatelessWidget {
       ),
       const SizedBox(height: 8),
       const Text('Mã chỉ dùng được một lần và sẽ hết hạn sau 24 giờ.'),
+      const SizedBox(height: 8),
+      const Text(
+        'Khi người ấy nhập mã, máy này tự mở không gian chung. Không cần bấm lại.',
+        key: Key('inviteWaiting'),
+      ),
       const SizedBox(height: 28),
       Container(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),

@@ -54,11 +54,22 @@ class _PairingGateState extends State<PairingGate> {
   @override
   void initState() {
     super.initState();
-    _controller.load();
+    _controller.addListener(_onPairing);
+    _controller.load().whenComplete(_onPairing);
+  }
+
+  void _onPairing() {
+    if (!mounted) return;
+    if (_controller.couple == null) {
+      _controller.watchPartner();
+    } else {
+      _controller.stopWatch();
+    }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onPairing);
     _controller.dispose();
     super.dispose();
   }

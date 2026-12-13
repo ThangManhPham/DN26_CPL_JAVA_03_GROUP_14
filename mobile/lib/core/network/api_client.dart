@@ -67,8 +67,13 @@ class ApiClient {
     String path, {
     Object? body,
     Map<String, String>? headers,
+    Duration? receiveTimeout,
   }) => _json(
-    () => _dio.post<dynamic>(path, data: body, options: _options(headers)),
+    () => _dio.post<dynamic>(
+      path,
+      data: body,
+      options: _options(headers, receiveTimeout: receiveTimeout),
+    ),
   );
 
   Future<Map<String, dynamic>> putJson(
@@ -132,7 +137,13 @@ class ApiClient {
   static Options _options(
     Map<String, String>? headers, {
     ResponseType? responseType,
-  }) => Options(headers: headers, responseType: responseType);
+    Duration? receiveTimeout,
+  }) => Options(
+    headers: headers,
+    responseType: responseType,
+    receiveTimeout: receiveTimeout,
+    sendTimeout: receiveTimeout,
+  );
 
   /// Header Bearer dùng cho các endpoint nhận token tường minh
   /// (ví dụ luồng auth trước khi token được lưu).

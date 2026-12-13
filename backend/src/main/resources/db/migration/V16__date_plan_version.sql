@@ -1,0 +1,2 @@
+ALTER TABLE date_plans
+    ADD COLUMN version BIGINT NOT NULL DEFAULT 0;

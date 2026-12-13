@@ -33,6 +33,13 @@ app:
     ttl-seconds: ${JWT_TTL_SECONDS:3600}
 
 ourspace:
+  ai:
+    api-key: ${AI_API_KEY:}
+    base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+    model: ${AI_MODEL:gemini-3.8-flash}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
+  planner:
+    attach-places: ${PLAN_ATTACH_PLACES:true}
   photos:
     s3:
       endpoint: ${PHOTO_S3_ENDPOINT}

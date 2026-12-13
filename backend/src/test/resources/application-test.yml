@@ -20,6 +20,8 @@ ourspace:
   pairing:
     invite-ttl-hours: 24
     invite-code-length: 6
+  planner:
+    attach-places: false
 
 logging:
   level:

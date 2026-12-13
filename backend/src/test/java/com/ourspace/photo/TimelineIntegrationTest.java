@@ -64,9 +64,10 @@ class TimelineIntegrationTest {
     }
 
     @BeforeEach void setup() {
-        User a = users.save(new User("timeline-a@example.com", "hash", "Alex"));
-        User b = users.save(new User("timeline-b@example.com", "hash", "Sam"));
-        User c = users.save(new User("timeline-c@example.com", "hash", "Charlie"));
+        String suffix = UUID.randomUUID().toString();
+        User a = users.save(new User("timeline-a-" + suffix + "@example.com", "hash", "Alex"));
+        User b = users.save(new User("timeline-b-" + suffix + "@example.com", "hash", "Sam"));
+        User c = users.save(new User("timeline-c-" + suffix + "@example.com", "hash", "Charlie"));
         CoupleEntity couple = couples.save(new CoupleEntity(UUID.randomUUID(), CoupleStatus.ACTIVE));
         members.save(new CoupleMemberEntity(couple, a, "MEMBER"));
         members.save(new CoupleMemberEntity(couple, b, "MEMBER"));

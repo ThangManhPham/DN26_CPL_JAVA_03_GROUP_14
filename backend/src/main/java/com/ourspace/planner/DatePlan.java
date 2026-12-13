@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -21,14 +22,21 @@ public class DatePlan {
     @Column(nullable = false, length = 500) private String interests;
     @Column(length = 2000) private String notes;
     @Column(length = 2000) private String suggestion;
+    @Column(name = "itinerary_json") private String itineraryJson;
     @Column(nullable = false, length = 20) private String status;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    @Column(name = "calendar_event_id")
+    private UUID calendarEventId;
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected DatePlan() {}
 
     public DatePlan(UUID id, UUID coupleId, UUID createdBy, String title, String city, int budgetAmount,
-                    String currency, int durationMinutes, String interests, String notes, String suggestion, String status) {
+                    String currency, int durationMinutes, String interests, String notes, String suggestion,
+                    String itineraryJson, String status) {
         this.id = id;
         this.coupleId = coupleId;
         this.createdBy = createdBy;
@@ -40,6 +48,7 @@ public class DatePlan {
         this.interests = interests;
         this.notes = notes;
         this.suggestion = suggestion;
+        this.itineraryJson = itineraryJson;
         this.status = status;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
@@ -56,12 +65,16 @@ public class DatePlan {
     public String getInterests() { return interests; }
     public String getNotes() { return notes; }
     public String getSuggestion() { return suggestion; }
+    public String getItineraryJson() { return itineraryJson; }
     public String getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
+    public UUID getCalendarEventId() { return calendarEventId; }
+    public void setCalendarEventId(UUID calendarEventId) { this.calendarEventId = calendarEventId; }
 
     public void edit(String title, String city, int budgetAmount, String currency, int durationMinutes,
-                     String interests, String notes) {
+                     String interests, String notes, String itineraryJson) {
         this.title = title;
         this.city = city;
         this.budgetAmount = budgetAmount;
@@ -69,6 +82,7 @@ public class DatePlan {
         this.durationMinutes = durationMinutes;
         this.interests = interests;
         this.notes = notes;
+        this.itineraryJson = itineraryJson;
         this.updatedAt = Instant.now();
     }
 }

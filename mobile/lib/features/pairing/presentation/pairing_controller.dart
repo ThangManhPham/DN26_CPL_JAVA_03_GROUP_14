@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -13,7 +15,11 @@ class PairingController extends ChangeNotifier {
   PairingController({required CoupleRepository repository})
     : _repository = repository;
 
+  /// Widget test tắt poll để `pumpAndSettle` không treo vì timer lặp.
+  static bool watchForPartner = true;
+
   final CoupleRepository _repository;
+  Timer? _watch;
 
   Couple? _couple;
   bool _loading = false;
@@ -58,5 +64,44 @@ class PairingController extends ChangeNotifier {
     _couple = null;
     _error = null;
     notifyListeners();
+    watchPartner();
+  }
+
+  /// Máy tạo mã chưa nhận sự kiện join: hỏi lại `GET /couples/me` mỗi 3 giây.
+  void watchPartner() {
+    if (!watchForPartner || _couple != null) {
+      stopWatch();
+      return;
+    }
+    _watch?.cancel();
+    _watch = Timer.periodic(const Duration(seconds: 3), (_) {
+      unawaited(refreshIfUnpaired());
+    });
+  }
+
+  void stopWatch() {
+    _watch?.cancel();
+    _watch = null;
+  }
+
+  Future<void> refreshIfUnpaired() async {
+    if (_couple != null) {
+      stopWatch();
+      return;
+    }
+    try {
+      final found = await _repository.current();
+      if (found == null) return;
+      _couple = found;
+      _error = null;
+      stopWatch();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    stopWatch();
+    super.dispose();
   }
 }

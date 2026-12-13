@@ -1,6 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import '../data/calendar_repository.dart';
+
+import '../../../core/widgets/vietnamese_text_field.dart';
+import '../../timeline/data/timeline_models.dart';
+import '../../timeline/data/timeline_repository.dart';
 import '../data/anniversary_notifications.dart';
+import '../data/calendar_repository.dart';
 
 String _date(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
@@ -14,9 +20,11 @@ class CoupleCalendarScreen extends StatefulWidget {
     required this.token,
     required this.onBack,
     required this.onLogout,
+    this.timeline,
     this.notifications = const AnniversaryNotifications(),
   });
   final CalendarRepository repository;
+  final TimelineRepository? timeline;
   final String token;
   final VoidCallback onBack, onLogout;
   final AnniversaryNotifications notifications;
@@ -29,6 +37,8 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CoupleSpace? _space;
   List<CoupleEvent> _events = [];
+  Map<DateTime, List<PhotoItem>> _photosByDay = {};
+  final Map<String, Future<Uint8List>> _thumbFutures = {};
   bool _busy = false;
   String? _error, _code;
   int _generation = 0;
@@ -69,10 +79,12 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
         month,
         DateTime(month.year, month.month + 1),
       );
+      final photosByDay = await _loadMonthPhotos(month);
       if (mounted && generation == _generation) {
         setState(() {
           _space = space;
           _events = events;
+          _photosByDay = photosByDay;
           _notificationStatus = notificationStatus;
         });
       }
@@ -83,6 +95,7 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
           _code = e.code;
           _space = null;
           _events = [];
+          _photosByDay = {};
         });
         if (e.isSessionExpired || e.code == 'COUPLE_NOT_FOUND') {
           await widget.notifications.clear();
@@ -97,6 +110,50 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
       if (mounted && generation == _generation) setState(() => _busy = false);
     }
   }
+
+  /// Gom ảnh timeline theo ngày local trong tháng đang xem.
+  Future<Map<DateTime, List<PhotoItem>>> _loadMonthPhotos(DateTime month) async {
+    final timeline = widget.timeline;
+    if (timeline == null) return {};
+    final monthStart = DateTime(month.year, month.month);
+    final monthEnd = DateTime(month.year, month.month + 1);
+    final collected = <PhotoItem>[];
+    String? cursor;
+    try {
+      for (var page = 0; page < 8; page++) {
+        final result = await timeline.fetchPage(cursor: cursor, limit: 50);
+        collected.addAll(result.items);
+        if (result.items.isEmpty || result.nextCursor == null) break;
+        final oldest = result.items.last.createdAt.toLocal();
+        if (oldest.isBefore(monthStart)) break;
+        cursor = result.nextCursor;
+      }
+    } catch (_) {
+      // Lịch sự kiện vẫn dùng được nếu timeline lỗi tạm thời.
+      return {};
+    }
+    final byDay = <DateTime, List<PhotoItem>>{};
+    for (final photo in collected) {
+      final day = DateUtils.dateOnly(photo.createdAt.toLocal());
+      if (day.isBefore(monthStart) || !day.isBefore(monthEnd)) continue;
+      (byDay[day] ??= []).add(photo);
+    }
+    return byDay;
+  }
+
+  Future<Uint8List> _thumbFor(PhotoItem photo) {
+    final timeline = widget.timeline;
+    if (timeline == null) {
+      return Future.value(Uint8List(0));
+    }
+    return _thumbFutures.putIfAbsent(
+      photo.imagePath,
+      () => timeline.fetchImage(photo.imagePath),
+    );
+  }
+
+  List<PhotoItem> _photosOn(DateTime day) =>
+      _photosByDay[DateUtils.dateOnly(day)] ?? const [];
 
   Future<void> _toggleReminder(bool enabled) async {
     final space = _space;
@@ -281,27 +338,47 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                  children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     Card(
+                      key: const Key('anniversaryCard'),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Column(
                           children: [
-                            const Icon(Icons.favorite, color: Colors.pink),
+                            const Icon(Icons.favorite, color: Colors.pink, size: 36),
+                            const SizedBox(height: 8),
                             Text(
                               _space?.daysTogether == null
-                                  ? 'Chọn ngày bắt đầu yêu'
+                                  ? 'Chưa có ngày kỷ niệm'
                                   : '${_space!.daysTogether} ngày bên nhau',
                               style: Theme.of(context).textTheme.headlineSmall,
+                              textAlign: TextAlign.center,
                             ),
-                            if (_space?.anniversary != null)
-                              Text('Từ ngày ${_date(_space!.anniversary!)}'),
-                            TextButton(
+                            const SizedBox(height: 4),
+                            Text(
+                              _space?.anniversary != null
+                                  ? 'Từ ngày ${_date(_space!.anniversary!)}'
+                                  : 'Chọn ngày bắt đầu yêu để đếm ngày và nhắc kỷ niệm.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
                               key: const Key('changeAnniversary'),
                               onPressed: _busy ? null : _changeAnniversary,
-                              child: const Text('Đổi ngày kỷ niệm'),
+                              icon: Icon(
+                                _space?.anniversary == null
+                                    ? Icons.cake_outlined
+                                    : Icons.edit_calendar_outlined,
+                              ),
+                              label: Text(
+                                _space?.anniversary == null
+                                    ? 'Thêm ngày kỷ niệm'
+                                    : 'Đổi ngày kỷ niệm',
+                              ),
                             ),
                             if (_space?.reminder case final reminder?) ...[
                               const Divider(),
@@ -392,6 +469,34 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
                       'Giờ theo thiết bị (UTC${calendarTimezone()}). '
                       'Ngày bắt đầu yêu được tính là ngày 0.',
                     ),
+                    if (_photosOn(_selected).isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Ảnh đã gửi (${_photosOn(_selected).length})',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 112,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _photosOn(_selected).length,
+                          separatorBuilder: (context, index) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final photo = _photosOn(_selected)[index];
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: SizedBox(
+                                width: 112,
+                                height: 112,
+                                child: _DayThumb(future: _thumbFor(photo)),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (selectedEvents.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(24),
@@ -421,7 +526,8 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
                         ),
                       ),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -449,6 +555,10 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
+            // Ô rộng/cao hơn để chứa lưới 2×2 ảnh; kéo trang để xem hết lịch.
+            childAspectRatio: 0.48,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
           ),
           itemCount: offset + days,
           itemBuilder: (context, index) {
@@ -462,25 +572,65 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
             final hasEvents = _events.any(
               (e) => e.startsAt.isBefore(next) && e.endsAt.isAfter(date),
             );
+            final dayPhotos = _photosOn(date);
+            final selected = DateUtils.isSameDay(date, _selected);
             return Semantics(
-              label: '${_date(date)}${hasEvents ? ", có sự kiện" : ""}',
-              selected: DateUtils.isSameDay(date, _selected),
+              label:
+                  '${_date(date)}'
+                  '${hasEvents ? ", có sự kiện" : ""}'
+                  '${dayPhotos.isNotEmpty ? ", ${dayPhotos.length} ảnh" : ""}',
+              selected: selected,
               child: InkWell(
                 onTap: () => setState(() => _selected = date),
                 child: Container(
-                  margin: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: DateUtils.isSameDay(date, _selected)
+                    color: selected
                         ? Theme.of(context).colorScheme.primaryContainer
+                        : Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest
+                            .withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(14),
+                    border: selected
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          )
                         : null,
-                    borderRadius: BorderRadius.circular(12),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('${date.day}'),
-                      if (hasEvents)
-                        const Icon(Icons.circle, size: 6, color: Colors.pink),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '${date.day}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if (hasEvents) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.circle, size: 6, color: Colors.pink),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 2, 4, 5),
+                          child: dayPhotos.isEmpty
+                              ? const SizedBox.shrink()
+                              : _DayPhotoGrid(
+                                  photos: dayPhotos,
+                                  thumbFor: _thumbFor,
+                                ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -489,6 +639,115 @@ class _CoupleCalendarScreenState extends State<CoupleCalendarScreen>
           },
         ),
       ],
+    );
+  }
+}
+
+/// Lưới 2×2: tối đa 4 ảnh; nếu >4 thì ô cuối phủ `+N`.
+class _DayPhotoGrid extends StatelessWidget {
+  const _DayPhotoGrid({required this.photos, required this.thumbFor});
+
+  final List<PhotoItem> photos;
+  final Future<Uint8List> Function(PhotoItem photo) thumbFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = photos.take(4).toList(growable: false);
+    final extra = photos.length - shown.length;
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _tile(shown, 0, extra)),
+              const SizedBox(width: 3),
+              Expanded(child: _tile(shown, 1, extra)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _tile(shown, 2, extra)),
+              const SizedBox(width: 3),
+              Expanded(child: _tile(shown, 3, extra)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tile(List<PhotoItem> shown, int index, int extra) {
+    if (index >= shown.length) {
+      return const SizedBox.shrink();
+    }
+    final showPlus = index == 3 && extra > 0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _DayThumb(future: thumbFor(shown[index]), fit: BoxFit.cover),
+          if (showPlus)
+            const ColoredBox(color: Color(0x99000000)),
+          if (showPlus)
+            Center(
+              child: Text(
+                '+$extra',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayThumb extends StatelessWidget {
+  const _DayThumb({required this.future, this.fit = BoxFit.cover});
+
+  final Future<Uint8List> future;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          return Image.memory(
+            snapshot.data!,
+            fit: fit,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) => const ColoredBox(
+              color: Color(0xFFE8D4D8),
+              child: Icon(Icons.broken_image_outlined, size: 18),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          return const ColoredBox(
+            color: Color(0xFFE8D4D8),
+            child: Icon(Icons.broken_image_outlined, size: 18),
+          );
+        }
+        return const ColoredBox(
+          color: Color(0xFFF3E6E8),
+          child: Center(
+            child: SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -638,7 +897,7 @@ class _EventEditorState extends State<EventEditor> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          TextFormField(
+          VietnameseTextFormField(
             key: const Key('eventTitle'),
             enabled: !_busy,
             controller: _title,
@@ -649,10 +908,11 @@ class _EventEditorState extends State<EventEditor> {
                 : null,
           ),
           const SizedBox(height: 16),
-          TextFormField(
+          VietnameseTextFormField(
             key: const Key('eventDescription'),
             enabled: !_busy,
             controller: _description,
+            keyboardType: TextInputType.multiline,
             maxLength: 2000,
             minLines: 2,
             maxLines: 5,

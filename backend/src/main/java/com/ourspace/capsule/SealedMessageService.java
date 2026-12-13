@@ -75,12 +75,13 @@ public class SealedMessageService {
                 sealed,
                 sealed ? null : message.getBody(),
                 sealed ? null : message.getPhotoId(),
-                sealed || message.getPhotoId() == null ? null : "/api/v1/photos/" + message.getPhotoId() + "/image");
+                sealed || message.getPhotoId() == null ? null : "/api/v1/photos/" + message.getPhotoId() + "/image",
+                message.getPhotoId() != null);
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SealedMessageResponse(UUID id, UUID authorId, String authorDisplayName, LocalDate openOn,
-                                        boolean sealed, String body, UUID photoId, String imagePath) {}
+                                        boolean sealed, String body, UUID photoId, String imagePath, boolean hasPhoto) {}
     public record SealedMessagePage(List<SealedMessageResponse> items) {}
     public record SealedMessageRequest(String body, LocalDate openOn, UUID photoId, Integer offsetMinutes) {}
 }

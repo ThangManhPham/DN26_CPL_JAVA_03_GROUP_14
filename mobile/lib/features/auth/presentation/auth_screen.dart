@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/widgets/brand_mark.dart';
+import '../../../core/widgets/vietnamese_text_field.dart';
 import 'validators.dart';
 
 /// Màn đăng nhập / đăng ký (S1-06 + S1-07).
@@ -116,11 +117,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_register) ...[
-                      TextFormField(
+                      VietnameseTextFormField(
                         key: const Key('displayNameField'),
                         controller: _name,
                         enabled: !_busy,
-                        textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.name],
                         decoration: const InputDecoration(

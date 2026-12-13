@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/photo_repository.dart';
-import '../../../photo_screen.dart';
 import '../../albums/data/album_repository.dart';
 import '../../albums/presentation/albums_screen.dart';
 import '../../auth/presentation/profile_screen.dart';
@@ -16,6 +15,7 @@ import '../../chat/presentation/chat_screen.dart';
 import '../../moments/data/moments_repository.dart';
 import '../../moments/presentation/moments_screen.dart';
 import '../../planner/data/date_plan_repository.dart';
+import '../../planner/presentation/couple_map_screen.dart';
 import '../../planner/presentation/date_plans_screen.dart';
 import '../../timeline/data/timeline_repository.dart';
 import '../data/pairing_models.dart';
@@ -59,6 +59,46 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
   bool _busy = false;
   String? _actionError;
   int _avatarRevision = 0;
+  int _onThisDayCount = 0;
+  int _lettersToday = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMomentsTeaser();
+  }
+
+  Future<void> _loadMomentsTeaser() async {
+    final moments = widget.moments;
+    if (moments == null) return;
+    try {
+      final photos = await moments.onThisDay();
+      final notes = await moments.sealedMessages();
+      if (!mounted) return;
+      setState(() {
+        _onThisDayCount = photos.length;
+        _lettersToday = notes
+            .where((note) => !note.sealed && calendarDaysUntil(note.openOn) == 0)
+            .length;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openMoments() async {
+    final moments = widget.moments;
+    if (moments == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MomentsScreen(
+          moments: moments,
+          timeline: widget.timeline,
+          userId: widget.userId,
+          initialTab: _lettersToday > 0 && _onThisDayCount == 0 ? 1 : 0,
+        ),
+      ),
+    );
+    if (mounted) await _loadMomentsTeaser();
+  }
 
   Future<void> _confirmUnpair() async {
     final confirmed =
@@ -216,6 +256,7 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                             MaterialPageRoute(
                               builder: (_) => CoupleCalendarScreen(
                                 repository: widget.calendar!,
+                                timeline: widget.timeline,
                                 token: widget.auth.token ?? '',
                                 onBack: () => Navigator.of(context).pop(),
                                 onLogout: widget.auth.forceLogout,
@@ -268,57 +309,56 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                   const Text('Kế hoạch hẹn chưa khả dụng trong chế độ dữ liệu mẫu.'),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  key: const Key('openOnThisDay'),
-                  onPressed: widget.moments == null
+                  key: const Key('openCoupleMap'),
+                  onPressed: widget.plans == null
                       ? null
                       : () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => OnThisDayScreen(
-                              moments: widget.moments!,
-                              timeline: widget.timeline,
-                            ),
+                            builder: (_) => CoupleMapScreen(plans: widget.plans!),
                           ),
                         ),
-                  icon: const Icon(Icons.history),
-                  label: const Text('Hôm nay năm xưa'),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Bản đồ kỷ niệm'),
                 ),
+                if (widget.plans == null)
+                  const Text('Bản đồ kỷ niệm chưa khả dụng trong chế độ dữ liệu mẫu.'),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: const Key('openCapsules'),
-                  onPressed: widget.moments == null
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => SealedMessagesScreen(
-                              moments: widget.moments!,
-                              timeline: widget.timeline,
-                            ),
-                          ),
-                        ),
-                  icon: const Icon(Icons.mail_outline),
-                  label: const Text('Lời nhắn khóa ngày'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: const Key('openPhotos'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    shape: RoundedRectangleBorder(
+                if (_onThisDayCount > 0 || _lettersToday > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      color: AppColors.softRose,
                       borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PhotoScreen(
-                        repository: widget.photos,
-                        token: widget.auth.token ?? '',
-                        userId: widget.userId,
+                      child: InkWell(
+                        key: const Key('momentsTeaser'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: widget.moments == null ? null : _openMoments,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.auto_awesome, color: AppColors.rose),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _teaserText(),
+                                  style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: const Text('Gửi ảnh cho người ấy'),
+                OutlinedButton.icon(
+                  key: const Key('openMoments'),
+                  onPressed: widget.moments == null ? null : _openMoments,
+                  icon: const Icon(Icons.favorite_outline),
+                  label: const Text('Kỷ niệm'),
                 ),
+                if (widget.moments == null)
+                  const Text('Kỷ niệm chưa khả dụng trong chế độ dữ liệu mẫu.'),
                 if (_actionError != null) ...[
                   const SizedBox(height: 18),
                   Text(
@@ -338,6 +378,11 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Text('Hủy ghép đôi'),
+                ),
+                TextButton(
+                  key: const Key('coupleLogout'),
+                  onPressed: _busy ? null : widget.auth.logout,
+                  child: const Text('Đăng xuất'),
                 ),
               ],
             ),
@@ -365,6 +410,19 @@ class _CoupleHomeScreenState extends State<CoupleHomeScreen> {
               ),
       ),
     );
+  }
+
+  String _teaserText() {
+    if (_onThisDayCount > 0 && _lettersToday > 0) {
+      return 'Hôm nay có $_onThisDayCount kỷ niệm năm xưa và phong thư vừa mở.';
+    }
+    if (_lettersToday > 0) {
+      return 'Có phong thư vừa mở. Bấm để đọc.';
+    }
+    if (_onThisDayCount == 1) {
+      return 'Hôm nay năm xưa có 1 ảnh. Xem lại nhé.';
+    }
+    return 'Hôm nay năm xưa có $_onThisDayCount ảnh. Xem lại nhé.';
   }
 
   static String _statusLabel(String status) =>

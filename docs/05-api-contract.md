@@ -102,6 +102,8 @@ Response thành công thường trả resource trực tiếp; collections có `i
 | GET | `/api/v1/photos/on-this-day` | `offsetMinutes` (default 420, UTC+7). Range −840..840 | `{ "items": [TimelinePhoto] }` for the same month/day in earlier years. Empty list when none. Feb 28 in a non-leap year also includes Feb 29 |
 | POST | `/api/v1/sealed-messages` | `{ "body", "openOn", "photoId"?, "offsetMinutes"? }` | 201. `openOn` must be after today in that offset, body max 500. Photo must belong to the couple |
 | GET | `/api/v1/sealed-messages` | `offsetMinutes` | `{ "items": [...] }`. Before `openOn`, `body`, `photoId`, and `imagePath` are omitted and `sealed` is true |
+| GET | `/api/v1/messages` | — | `{ "items": [...] }` latest 100 messages of the active couple, oldest first. Each item has `id`, `senderId`, `senderDisplayName`, `body`, `createdAt` |
+| POST | `/api/v1/messages` | `{ "body" }` | 201. Body 1–1000 characters. Only the active couple can read or send. Message text is not written to logs |
 
 
 | Method | Path | Mục đích | Owner |
@@ -123,6 +125,7 @@ Response thành công thường trả resource trực tiếp; collections có `i
 | POST | `/api/v1/date-plans` | Tạo kế hoạch thủ công. Đã triển khai | M5 |
 | GET | `/api/v1/date-plans` | Danh sách kế hoạch. Đã triển khai | M5 |
 | PATCH | `/api/v1/date-plans/{id}` | Sửa kế hoạch. Đã triển khai | M5 |
+| POST | `/api/v1/date-plans/{id}/calendar` | Đưa kế hoạch lên lịch chung (tái dùng event nếu còn). Đã triển khai | M5 |
 
 Photo URLs nên là **short-lived signed URLs** hoặc endpoint có auth; không trả permanent public link.
 
@@ -139,10 +142,11 @@ push subscription. Details: [M3 integration](18-m3-sprint3-calendar-integration.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/api/v1/ai/memory-stories` | albumId, selectedPhotoIds, notes, consent=true | Bản nháp local, không gọi provider. Thiếu consent trả `CONSENT_REQUIRED` |
+| POST | `/api/v1/ai/memory-stories` | albumId, selectedPhotoIds, notes, consent=true | Bản nháp local từ ngày chụp và ghi chú ảnh, không gọi provider. Thiếu consent trả `CONSENT_REQUIRED` |
 | GET | `/api/v1/ai/memory-stories/{id}` | Bearer | Chỉ couple sở hữu |
 | PATCH | `/api/v1/ai/memory-stories/{id}` | storyText | Người dùng sửa bản nháp |
-| POST | `/api/v1/ai/date-plans` | city, budgetAmount, durationMinutes, interests, consent=true | Tạo plan `DRAFT`, `verified=false`, có disclaimer. Không gọi provider |
+| GET | `/api/v1/places` | `city` | Tối đa 8 quán ăn/cà phê quanh thành phố, từ OpenStreetMap. Có vị trí thật, không có điểm review |
+| POST | `/api/v1/ai/date-plans` | city, budgetAmount, durationMinutes, interests, notes?, places?, consent=true | Tạo plan `DRAFT` với lịch chia giờ, tiền và quán đã chọn. `verified=false`. Không gọi model trả phí và không bịa review |
 
 ## 5.5 Contract governance
 

@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/vietnamese_text_field.dart';
 import 'validators.dart';
 
 /// Màn hồ sơ cá nhân: ảnh đại diện, tên hiển thị, đăng xuất.
@@ -258,11 +259,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 28),
                       Form(
                         key: _form,
-                        child: TextFormField(
+                        child: VietnameseTextFormField(
                           key: const Key('profileNameField'),
                           controller: _name,
                           enabled: !_busy,
-                          textCapitalization: TextCapitalization.words,
                           decoration: const InputDecoration(
                             labelText: 'Tên hiển thị',
                           ),

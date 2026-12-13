@@ -27,6 +27,7 @@ class ApiException implements Exception {
 
   static const Map<String, String> _localizedMessages = {
     'NETWORK_ERROR': 'Không thể kết nối máy chủ. Kiểm tra mạng rồi thử lại.',
+    'REQUEST_TIMEOUT': 'Gợi ý đang lâu hơn bình thường. Thử lại giúp.',
     'EMAIL_ALREADY_EXISTS': 'Email này đã được sử dụng.',
     'INVALID_CREDENTIALS': 'Email hoặc mật khẩu không đúng.',
     'UNAUTHORIZED': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -49,7 +50,9 @@ class ApiException implements Exception {
     'INVALID_STORY_INPUT': 'Ảnh hoặc ghi chú chưa hợp lệ.',
     'STORY_NOT_FOUND': 'Không tìm thấy bản nháp kỷ niệm.',
     'PLAN_NOT_FOUND': 'Không tìm thấy kế hoạch.',
-    'INVALID_PLAN': 'Thành phố, ngân sách, thời lượng hoặc sở thích chưa hợp lệ.',
+    'PLAN_CONFLICT':
+        'Người ấy vừa lưu kế hoạch này. Tải bản mới rồi sửa tiếp.',
+    'INVALID_PLAN': 'Thành phố hoặc to-do chưa hợp lệ.',
     'INVALID_PLACE_QUERY': 'Nhập tên thành phố để tìm quán.',
     'PLACE_NOT_FOUND': 'Không tìm thấy thành phố này trên bản đồ.',
     'PLACE_LOOKUP_FAILED': 'Bản đồ đang bận. Thử lại sau một lát.',
@@ -63,6 +66,7 @@ class ApiException implements Exception {
     'EVENT_NOT_FOUND': 'Sự kiện không còn tồn tại hoặc bạn không có quyền xem.',
     'EVENT_CONFLICT':
         'Người ấy đã thay đổi sự kiện. Tải bản mới trước khi sửa tiếp.',
+    'AI_UNAVAILABLE': 'Gợi ý AI tạm không được. Thử lại sau một lát.',
   };
 
   bool get isNetworkFailure => statusCode == 0;
@@ -81,6 +85,16 @@ class ApiException implements Exception {
   factory ApiException.fromDio(DioException error) {
     final response = error.response;
     if (response == null) {
+      final timedOut = error.type == DioExceptionType.connectionTimeout
+          || error.type == DioExceptionType.sendTimeout
+          || error.type == DioExceptionType.receiveTimeout;
+      if (timedOut) {
+        return const ApiException(
+          statusCode: 0,
+          code: 'REQUEST_TIMEOUT',
+          message: 'Gợi ý đang lâu hơn bình thường. Thử lại giúp.',
+        );
+      }
       return const ApiException(
         statusCode: 0,
         code: 'NETWORK_ERROR',

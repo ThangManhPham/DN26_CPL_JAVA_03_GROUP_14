@@ -5,6 +5,7 @@ import 'package:mobile/core/storage/token_storage.dart';
 import 'package:mobile/data/photo_repository.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/pairing/data/pairing_repository.dart';
+import 'package:mobile/features/pairing/presentation/pairing_controller.dart';
 import 'package:mobile/features/timeline/data/timeline_repository.dart';
 import 'package:mobile/main.dart';
 
@@ -28,6 +29,7 @@ class AppHarness {
     MockAuthRepository.clear();
     MockCoupleRepository.clear();
     MockTimelineRepository.clear();
+    PairingController.watchForPartner = false;
 
     final client = ApiClient(baseUrl: 'http://localhost:8080');
     final authRepository = MockAuthRepository(latency: Duration.zero)

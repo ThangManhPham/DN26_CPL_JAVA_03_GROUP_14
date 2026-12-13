@@ -110,6 +110,7 @@ class AlbumAndPlanIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.storyText").value(org.hamcrest.Matchers.containsString("biển")))
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         mvc.perform(patch("/api/v1/ai/memory-stories/" + storyId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -124,22 +125,50 @@ class AlbumAndPlanIntegrationTest {
     }
 
     @Test void manualPlanCanBeEditedAndAiDraftIsUnverified() throws Exception {
-        String planId = json.readTree(mvc.perform(post("/api/v1/date-plans")
+        String created = mvc.perform(post("/api/v1/date-plans")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Cà phê\",\"city\":\"Đà Lạt\",\"budgetAmount\":200000,\"currency\":\"VND\",\"durationMinutes\":90,\"interests\":\"đi bộ\"}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("MANUAL"))
                 .andExpect(jsonPath("$.verified").value(false))
-                .andReturn().getResponse().getContentAsString()).get("id").asText();
+                .andExpect(jsonPath("$.version").value(0))
+                .andReturn().getResponse().getContentAsString();
+        String planId = json.readTree(created).get("id").asText();
         mvc.perform(patch("/api/v1/date-plans/" + planId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Cà phê sửa\",\"city\":\"Đà Lạt\",\"budgetAmount\":250000,\"currency\":\"vnd\",\"durationMinutes\":120,\"interests\":\"đi bộ\"}")
+                        .content("{\"title\":\"Cà phê sửa\",\"city\":\"Đà Lạt\",\"budgetAmount\":250000,\"currency\":\"vnd\",\"durationMinutes\":120,\"interests\":\"đi bộ\",\"version\":0}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Cà phê sửa"))
-                .andExpect(jsonPath("$.budgetAmount").value(250000));
+                .andExpect(jsonPath("$.budgetAmount").value(250000))
+                .andExpect(jsonPath("$.version").value(1));
+        mvc.perform(patch("/api/v1/date-plans/" + planId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Bản cũ\",\"city\":\"Đà Lạt\",\"budgetAmount\":250000,\"currency\":\"VND\",\"durationMinutes\":120,\"interests\":\"đi bộ\",\"version\":0}")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLAN_CONFLICT"));
         mvc.perform(get("/api/v1/date-plans/" + planId).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenC))
+                .andExpect(status().isNotFound());
+        String event = mvc.perform(post("/api/v1/date-plans/" + planId + "/calendar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Cà phê sửa"))
+                .andReturn().getResponse().getContentAsString();
+        String eventId = json.readTree(event).get("id").asText();
+        mvc.perform(get("/api/v1/date-plans/" + planId).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.calendarEventId").value(eventId));
+        mvc.perform(get("/api/v1/events/" + eventId).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Cà phê sửa"));
+        mvc.perform(post("/api/v1/date-plans/" + planId + "/calendar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(eventId));
+        mvc.perform(post("/api/v1/date-plans/" + planId + "/calendar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenC))
                 .andExpect(status().isNotFound());
 
         mvc.perform(post("/api/v1/ai/date-plans")
@@ -155,7 +184,9 @@ class AlbumAndPlanIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.verified").value(false))
-                .andExpect(jsonPath("$.disclaimer").exists());
+                .andExpect(jsonPath("$.disclaimer").exists())
+                .andExpect(jsonPath("$.suggestion").value(org.hamcrest.Matchers.containsString("Huế")))
+                .andExpect(jsonPath("$.suggestion").value(org.hamcrest.Matchers.containsString("1.")));
     }
 
     private String upload(String token) throws Exception {

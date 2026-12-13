@@ -72,7 +72,7 @@ volumes:
 # COPY to .env and replace local values. Never commit .env.
 DB_PASSWORD=change-me-local-only
 SPRING_PROFILES_ACTIVE=dev
-# AI_API_KEY=   # not needed in Sprint 1
+# AI_API_KEY=   # optional; empty keeps local date-plan drafts. Gemini/OpenAI-compatible.
 ```
 
 Không commit `.env`, file key/service-account hoặc token. M5 thiết lập secrets cho GitHub Actions qua kho secrets của repository.
